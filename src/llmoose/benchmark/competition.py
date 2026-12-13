@@ -15,7 +15,7 @@ from llmoose.benchmark.contract import development_manifest, fingerprint, load_d
 from llmoose.rules.ruleset import RULESET_IDS
 
 MANIFEST_FILE = "competition_v1.json"
-FROZEN_SHA256 = "1a7a262507d7030b64a399d88b4e33125f8310c1d9a2e09ae48d8bfd4e0fea68"
+FROZEN_SHA256 = "d28904ad6eee69091703d37dcaec672018b43a41adb2dc6d7c5138bbe9baebfc"
 TRACKS = ("smoke", "publication")
 FAILURE_POLICY = {
     "invalid_output": "forfeit", "truncated": "forfeit",
@@ -154,9 +154,11 @@ def check_catalog(manifest: dict[str, Any], fetch=_get_json) -> list[str]:
         if m["temperature"] is not None and "temperature" not in params:
             problems.append(f"{m['name']}: temperature is no longer supported")
         endpoints = fetch(f"{base}/models/{quote(m['model'])}/endpoints")["data"]["endpoints"]
-        tags = {e.get("tag") for e in endpoints}
-        if m["provider"] not in tags:
+        pinned = [e for e in endpoints if e.get("tag") == m["provider"]]
+        if not pinned:
             problems.append(f"{m['name']}: provider {m['provider']!r} no longer serves it")
+        elif (pinned[0].get("max_completion_tokens") or math.inf) < manifest["settings"]["max_tokens"]:
+            problems.append(f"{m['name']}: provider caps output below max_tokens")
     return problems
 
 

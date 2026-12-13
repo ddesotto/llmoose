@@ -36,14 +36,17 @@ the pins against OpenRouter's public catalog (no key, no cost). Changing the fil
 without publishing a new version is refused.
 
 - **Models (OpenRouter):** `thinkingmachines/inkling-2-small` (provider together),
-  `deepseek/deepseek-v4.1-flash-1017` (deepseek), `openai/gpt-6.1-terra` (openai).
-  Each request pins one provider with fallbacks off; a response from any other
-  dated snapshot or provider stops the game as a provider error.
+  `minimax/minimax-m3.1-flash` (together), `openai/gpt-6.1-terra` (openai).
+  Each request pins one provider with fallbacks off, and a free catalog preflight
+  runs before each run. Responses may name the requested alias or its dated slug;
+  a missing provider field is recorded as unobserved. A different named model or
+  provider stops the game as a model mismatch.
 - **Settings:** federation ruleset, prompt v5, compatible parsing, unassisted,
-  4096 output tokens, 120 s timeout, 1000 steps, dealer NORTH (not rotated).
+  16384 output tokens, 300 s timeout, 1000 steps, dealer NORTH (not rotated).
   Temperature 0, except GPT-6.1 Terra, which rejects the parameter and runs at its
   provider default. Reasoning is never requested; hidden reasoning is unobservable,
-  so equal token caps are not equal compute.
+  so equal token caps are not equal compute. A 4096 cap truncated 6 of 27 smoke
+  requests during reasoning, hence the larger cap.
 - **Seeds:** smoke uses development seed 1000 at target 8 (6 games, never scored).
   Publication uses test seeds 2000–2004 at target 40 (30 games). Training uses only
   the train group (0–199).

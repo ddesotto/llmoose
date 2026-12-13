@@ -44,6 +44,18 @@ def _provider_key(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.split("/", 1)[0].lower())
 
 
+def _error_message(exc: HTTPError, limit: int = 300) -> str:
+    """The endpoint's JSON error.message, flattened and truncated; never headers."""
+    try:
+        message = json.loads(exc.read(64_000))["error"]["message"]
+    except Exception:
+        return ""
+    if not isinstance(message, str):
+        return ""
+    message = " ".join(message.split())
+    return message if len(message) <= limit else message[: limit - 1] + "…"
+
+
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -111,6 +123,7 @@ class ChatCompletionProvider:
             ) as response:
                 payload = json.load(response)
         except HTTPError as exc:
+            detail = _error_message(exc)
             hints = {
                 401: "check the API key",
                 402: "check account credits",
@@ -120,6 +133,7 @@ class ChatCompletionProvider:
             }
             raise ProviderError(
                 f"Inference HTTP {exc.code}: {hints.get(exc.code, 'check provider status and request settings')}"
+                + (f" ({detail})" if detail else "")
             ) from None
         except (URLError, TimeoutError, OSError):
             raise ProviderError(
@@ -181,9 +195,12 @@ class ChatCompletionProvider:
                 f"Returned model {completion.model!r} is not one of {list(self.expected_models)}",
                 completion=completion,
             )
-        if self.provider_order is not None and (
-            completion.provider is None
-            or _provider_key(completion.provider) != _provider_key(self.provider_order)
+        # Routing (order=[pin], no fallbacks) guarantees the provider; an absent
+        # provider field is recorded as unobserved, only a different one is refused.
+        if (
+            self.provider_order is not None
+            and completion.provider is not None
+            and _provider_key(completion.provider) != _provider_key(self.provider_order)
         ):
             raise ModelIdentityMismatch(
                 f"Returned provider {completion.provider!r} does not match pin {self.provider_order!r}",

@@ -21,6 +21,7 @@
       "name": "inkling-2-small",
       "model": "thinkingmachines/inkling-2-small",
       "accepted_response_models": [
+        "thinkingmachines/inkling-2-small",
         "thinkingmachines/inkling-2-small-20261107"
       ],
       "provider": "together",
@@ -28,12 +29,13 @@
       "reasoning": "provider default; not requested, effort and hidden tokens unobservable"
     },
     {
-      "name": "deepseek-v4.1-flash",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "name": "minimax-m3.1-flash",
+      "model": "minimax/minimax-m3.1-flash",
       "accepted_response_models": [
-        "deepseek/deepseek-v4.1-flash-20261017"
+        "minimax/minimax-m3.1-flash",
+        "minimax/minimax-m3.1-flash-20261019"
       ],
-      "provider": "deepseek",
+      "provider": "together",
       "temperature": 0.0,
       "reasoning": "provider default; not requested, effort and hidden tokens unobservable"
     },
@@ -41,6 +43,7 @@
       "name": "gpt-6.1-terra",
       "model": "openai/gpt-6.1-terra",
       "accepted_response_models": [
+        "openai/gpt-6.1-terra",
         "openai/gpt-6.1-terra-20261026"
       ],
       "provider": "openai",
@@ -55,9 +58,9 @@
     "llm_response_mode": "compatible",
     "unassisted": true,
     "include_reasoning": false,
-    "max_tokens": 4096,
-    "timeout_seconds": 120.0,
-    "compute_note": "Equal output-token caps do not mean equal compute; hidden reasoning differs by model and provider."
+    "max_tokens": 16384,
+    "timeout_seconds": 300.0,
+    "compute_note": "Equal output-token caps do not mean equal compute; hidden reasoning differs by model and provider. In the target-8 smoke run, reasoning per legal answer was 0-71 tokens for GPT-6.1 Terra versus hundreds to thousands for Inkling and MiniMax. The cap is sized so occasional long reasoning does not truncate the answer."
   },
   "tracks": {
     "smoke": {
@@ -112,5 +115,6 @@
     "pair_rule": "A seed pair is scored only when both assignments have a scored outcome (completed or forfeit).",
     "unknown_kinds": "Aggregation refuses any failure kind this map does not name."
   },
-  "source_policy": "Each suite records its source digest at start; resume requires the same source. Code or manifest changes start a new suite identity. Spending limits are run-time settings outside this manifest."
+  "source_policy": "Each suite records its source digest at start; resume requires the same source. Code or manifest changes start a new suite identity. Spending limits are run-time settings outside this manifest.",
+  "identity_policy": "Provider identity is enforced by routing (order=[provider], allow_fallbacks=false) and a catalog preflight before each run. A response may name the requested alias or the dated slug; a missing provider field is recorded as unobserved. A different named model or provider stops the game as model_mismatch."
 }
