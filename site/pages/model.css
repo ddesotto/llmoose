@@ -1,0 +1,80 @@
+/* Scouting report page. */
+.model { --page-gap: 28px; }
+.model h1 { display: flex; align-items: center; gap: var(--s-4); min-width: 0; }
+.model h1 > span:last-child { overflow-wrap: anywhere; }
+.model .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.model .stat-tile .value { white-space: nowrap; }
+
+/* two columns whose panels end on the same line: the playbook panel stretches to the left column's height */
+.model .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5); align-items: stretch; }
+.model .split > .col { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
+.model .split > .col > .section:last-child { flex: 1; }
+.model .split > .col > .section:last-child > .panel { flex: 1; }
+
+/* tally */
+.model td, .model th { white-space: nowrap; }
+.model .rate.up { color: var(--ns-tint); }
+.model .rate.down { color: var(--ew-tint); }
+
+/* scoring: bar segments and labels share one grid, so each label sits under its segment */
+.model .scoring { display: grid; row-gap: 10px; }
+.model .scoring .bar, .model .scoring .labels { display: contents; }
+.model .scoring .seg { height: 56px; grid-row: 1; box-shadow: inset 0 -4px 0 #0003; }
+.model .scoring .seg:first-child { border-radius: var(--r-s) 0 0 var(--r-s); }
+.model .scoring .seg:last-child { border-radius: 0 var(--r-s) var(--r-s) 0; }
+.model .scoring .seg:only-child { border-radius: var(--r-s); }
+.model .seg-label { grid-row: 2; display: flex; align-items: flex-start; gap: 6px; min-width: 0; padding-right: var(--s-2); color: var(--text-dim); }
+.model .seg-label .name { display: block; }
+.model .seg-label .mute { display: block; font-size: var(--t-s); }
+.model .scoring-panel { display: flex; flex-direction: column; justify-content: center; padding: 20px; }
+
+/* playbook */
+.model .playbook-panel { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+.model .freq { display: grid; grid-template-columns: 170px minmax(0, 1fr) 56px; align-items: center; gap: var(--s-3); }
+.model .freq .what { display: flex; align-items: center; gap: 10px; }
+.model .freq .what .icon { color: var(--gold); }
+.model .freq .track { position: relative; height: 16px; background: var(--surface-deep); border-radius: var(--r-xs); overflow: hidden; }
+.model .freq .track > span { position: absolute; inset: 0 auto 0 0; background: var(--act); border-radius: var(--r-xs); }
+.model .freq.mus .track > span { background: var(--gold); }
+.model .freq.ordago .track > span { background: var(--ew); min-width: 3px; }
+.model .freq .num { text-align: right; }
+.model .bet-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s-3); margin-top: var(--s-2); }
+.model .bet-head .stats { display: flex; gap: var(--s-4); color: var(--text-mute); }
+.model .bet-head b { font-weight: 400; color: var(--text); }
+.model .sizes { margin: auto 0 0; padding-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
+.model .sizes figcaption { display: flex; align-items: center; gap: 6px; }
+.model .sizes .cols { display: grid; grid-template-rows: 60px auto; column-gap: 6px; row-gap: 6px; }
+.model .sizes .col { grid-row: 1; display: flex; align-items: flex-end; background: var(--surface-deep); border-radius: var(--r-xs); overflow: hidden; }
+.model .sizes .col > span { display: block; width: 100%; background: var(--act); }
+.model .sizes .tick { grid-row: 2; text-align: center; font-size: var(--t-s); color: var(--text-mute); white-space: nowrap; }
+
+/* highlights: cream playing cards */
+.model .hl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s-5); }
+.model .hl-card {
+  display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; color: var(--card-ink); background: var(--card);
+  border: 4px solid #fff; border-radius: 14px; box-shadow: 0 6px 0 var(--ink); transform: rotate(-1deg); transition: transform .12s;
+}
+.model .hl-card:nth-child(even) { transform: rotate(1deg); }
+.model .hl-card:hover, .model .hl-card:focus-visible { color: var(--card-ink); transform: rotate(0) translateY(-3px); }
+.model .hl-top { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); }
+.model .hl-badge { padding: 0 10px; }
+.model .hl-title { flex: 1; font-size: var(--t-xl); line-height: 1.1; }
+.model .hl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding-top: var(--s-3); border-top: 2px dashed #c9b98f; color: #5a4a35; }
+.model .hl-who { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-width: 0; }
+.model .hl-score { font-size: var(--t-l); }
+.model .hl-watch { margin-left: auto; color: var(--wood-light); }
+
+@media (max-width: 1000px) {
+  .model .split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .model .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .model .stat-tile .value { font-size: var(--t-xl); }
+  .model .freq { grid-template-columns: 120px minmax(0, 1fr) 44px; gap: var(--s-2); }
+  .model .playbook-panel { padding: 14px; }
+  .model .seg-label { flex-direction: column; gap: 2px; padding-right: var(--s-1); }
+  .model .seg-label .name, .model .rate .ci, .model td .word { display: none; }
+  .model tbody th { white-space: normal; }
+  .model .hl-grid { grid-template-columns: minmax(0, 1fr); }
+  .model .hl-title { font-size: var(--t-l); }
+}
