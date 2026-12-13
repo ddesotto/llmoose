@@ -15,6 +15,7 @@ from llmoose.benchmark.competition import (
 )
 from llmoose.benchmark.contract import fingerprint, load_data
 from llmoose.cli import play_command
+from llmoose.simulation.failures import PAUSE_EXIT_CODE
 from llmoose.simulation.validation import validate_run
 
 
@@ -46,7 +47,8 @@ def _broken(manifest, change):
     (lambda m: m["models"][0].update(model="MODEL"), "real provider model ID"),
     (lambda m: m["models"][1].update(model=m["models"][0]["model"]), "distinct"),
     (lambda m: m["models"][0].update(provider=" "), "provider pin"),
-    (lambda m: m["models"][0].update(temperature=None), "omitted temperature"),
+    (lambda m: m["models"][0].pop("temperature_note"), "vendor source"),
+    (lambda m: m["settings"].update(reasoning_max_tokens=16384), "reasoning budget"),
     (lambda m: m["tracks"]["publication"].update(seeds=[2000, 2000]), "unique"),
     (lambda m: m["tracks"]["publication"].update(seeds=[5000]), "outside"),
     (lambda m: m["tracks"]["smoke"].update(deal_group="train", seeds=[1]), "training"),
@@ -72,8 +74,10 @@ def _catalog(manifest, **overrides):
         "supported_parameters": ["temperature"] if m["temperature"] is not None else [],
     } for m in manifest["models"]}
     tags = {m["model"]: [m["provider"]] for m in manifest["models"]}
-    limits = {}
+    limits, unreasoning = {}, set()
     for model, change in overrides.items():
+        if change.pop("no_reasoning", False):
+            unreasoning.add(model)
         if "tags" in change:
             tags[model] = change.pop("tags")
         if "max_out" in change:
@@ -85,7 +89,9 @@ def _catalog(manifest, **overrides):
             return {"data": list(models.values())}
         model = next(m for m in tags if url.endswith(f"/models/{m}/endpoints"))
         return {"data": {"endpoints": [
-            {"tag": t, "max_completion_tokens": limits.get(model)} for t in tags[model]
+            {"tag": t, "max_completion_tokens": limits.get(model),
+             "supported_parameters": ["temperature"] + ([] if model in unreasoning else ["reasoning"])}
+            for t in tags[model]
         ]}}
     return fetch
 
@@ -100,6 +106,8 @@ def test_catalog_preflight_detects_alias_and_provider_drift(manifest):
     assert "new-snapshot" in problems[0] and "no longer serves" in problems[1]
     capped = check_catalog(manifest, _catalog(manifest, **{first: {"max_out": 4096}}))
     assert capped == [f"{manifest['models'][0]['name']}: provider caps output below max_tokens"]
+    no_budget = check_catalog(manifest, _catalog(manifest, **{first: {"no_reasoning": True}}))
+    assert no_budget == [f"{manifest['models'][0]['name']}: provider does not accept a reasoning budget"]
 
 
 def _fake_openrouter(manifest, requests, *, wrong_provider=False):
@@ -146,20 +154,26 @@ def test_planned_game_runs_with_pins_and_resumes_with_them(tmp_path, monkeypatch
         pinned = by_model[body["model"]]
         assert body["provider"]["order"] == [pinned["provider"]]
         assert body["provider"]["allow_fallbacks"] is False
-        assert ("temperature" in body) == (pinned["temperature"] is not None)
+        assert body.get("temperature") == pinned["temperature"]
+        assert body["reasoning"] == {"max_tokens": manifest["settings"]["reasoning_max_tokens"]}
     policies = json.loads((run / "manifest.json").read_text())["policies"]
+    assert {p["reasoning_max_tokens"] for p in policies.values()} == {8000}
     assert {p["provider_order"] for p in policies.values()} == {
         by_model[m]["provider"] for m in {b["model"] for b in requests}
     }
 
 
-def test_identity_mismatch_stops_the_game_as_a_provider_error(tmp_path, monkeypatch, manifest):
+def test_identity_mismatch_pauses_the_game_as_model_mismatch(tmp_path, monkeypatch, manifest):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-secret")
     monkeypatch.setattr("llmoose.agents.providers.build_opener",
                         lambda *_: _fake_openrouter(manifest, [], wrong_provider=True)())
     run = tmp_path / "run"
-    with pytest.raises(SystemExit):
-        play_command(play_args(manifest, _smoke_job(manifest), str(run)))
+    assert play_command(play_args(manifest, _smoke_job(manifest), str(run))) == PAUSE_EXIT_CODE
     records = [json.loads(line) for line in (run / "decisions.jsonl").read_text().splitlines()]
     assert records[-1]["status"] == "provider_error"
     assert "does not match pin" in records[-1]["error"]
+    # The rejected response was billed: its identity and usage are kept.
+    assert records[-1]["model"] in {m for x in manifest["models"] for m in x["accepted_response_models"]}
+    assert "usage" in records[-1]
+    pause = json.loads((run / "pause.json").read_text())
+    assert pause["failure_kind"] == "model_mismatch"

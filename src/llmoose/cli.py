@@ -28,9 +28,10 @@ from llmoose.game.engine import apply_action
 from llmoose.game.state import SEATS, Seat, new_game, team_for
 from llmoose.observations.core import observe
 from llmoose.rules.ruleset import FEDERATION_RULESET_ID, RULESET_IDS, Ruleset
+from llmoose.simulation.failures import PAUSE_EXIT_CODE, PAUSE_KINDS, classify
 from llmoose.simulation.match import run_match
 from llmoose.simulation.reporting import DecisionReporter, llm_summary, match_summary
-from llmoose.simulation.runs import RunRecorder
+from llmoose.simulation.runs import PAUSE_FILE, RunRecorder
 from llmoose.simulation.terminal import TerminalSpectator
 from llmoose.simulation.traces import save_trace, trace_from_match
 from llmoose.simulation.validation import (
@@ -42,7 +43,22 @@ from llmoose.simulation.validation import (
 )
 
 
-def play_command(argv: Optional[Sequence[str]] = None) -> int:
+def _needs_recovery(pending: Sequence[dict]) -> bool:
+    """A started attempt with unknown or non-retryable outcome must not be reissued."""
+    started = {
+        row["payload"]["attempt_id"] for row in pending if row["record_type"] == "attempt_started"
+    }
+    finished = {
+        row["payload"]["attempt_id"]: row["payload"]["status"]
+        for row in pending if row["record_type"] == "attempt_finished"
+    }
+    return any(
+        finished.get(attempt_id) not in {"provider_error", "interrupted"}
+        for attempt_id in started
+    )
+
+
+def play_command(argv: Optional[Sequence[str]] = None, *, guard=None) -> int:
     """Wire the experiment together; policies choose moves and the engine runs Mus."""
     load_dotenv(Path.cwd() / ".env", override=False)
     parser = _build_parser()
@@ -62,13 +78,15 @@ def play_command(argv: Optional[Sequence[str]] = None) -> int:
             parser.error(f"--resume-run uses the original run settings; omit {unexpected[0]}")
         try:
             with resume_lock(Path(args.resume_run)):
-                return _play_with_options(parser, args)
+                return _play_with_options(parser, args, guard)
         except (OSError, ValueError) as exc:
             parser.error(f"Cannot resume run: {exc}")
-    return _play_with_options(parser, args)
+    return _play_with_options(parser, args, guard)
 
 
-def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+def _play_with_options(
+    parser: argparse.ArgumentParser, args: argparse.Namespace, guard=None
+) -> int:
     prefix = None
     if args.resume_run:
         if args.run_dir or args.trace or args.llm_log:
@@ -103,7 +121,9 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         orders = intent.get("provider_orders", [None, None])
         expected = intent.get("expected_models", [[], []])
         temperatures = intent.get("temperatures", [args.temperature] * 2)
+        args.reasoning_max_tokens = intent.get("reasoning_max_tokens")
         for team in (0, 1):
+            setattr(args, f"team_{team}_temperature", temperatures[team])
             setattr(args, f"team_{team}_provider", orders[team])
             setattr(args, f"team_{team}_expected_model", list(expected[team]) or None)
             setattr(
@@ -131,7 +151,8 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         )
         temperatures = tuple(
             None if teams[team] != "llm" or getattr(args, f"team_{team}_no_temperature")
-            else args.temperature
+            else args.temperature if getattr(args, f"team_{team}_temperature") is None
+            else getattr(args, f"team_{team}_temperature")
             for team in (0, 1)
         )
         providers = {
@@ -166,6 +187,7 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         args.trace = str(directory / "match.json")
         if providers:
             args.llm_log = str(directory / "decisions.jsonl")
+        (directory / PAUSE_FILE).unlink(missing_ok=True)
         trim_torn_journal(directory, prefix)
         reconcile_move_log(directory, prefix)
         trim_torn_decision_log(directory)
@@ -189,6 +211,7 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         "strict": args.llm_strict,
         "llm_response_mode": args.llm_response_mode,
         "include_reasoning": args.reasoning,
+        "reasoning_max_tokens": args.reasoning_max_tokens,
         "provider_orders": list(orders),
         "expected_models": [list(accepted) for accepted in expected],
         "temperatures": list(temperatures),
@@ -221,13 +244,25 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         prompt_version=args.prompt_version,
         response_mode=args.llm_response_mode,
     )
+    if guard is not None:
+        reporter.on_new_record = guard.record
+        for policy in policies.values():
+            if isinstance(policy, StructuredLLMPolicy):
+                policy.before_request = guard.check
     if prefix is not None:
+        pending_rows = [
+            row for row in prefix.records
+            if prefix.pending_decision_id is not None
+            and row.get("decision_id") == prefix.pending_decision_id
+        ]
+        # The pending decision will be asked again: it is already counted once.
         pending_without_attempt = (
             prefix.pending_decision_id is not None
+            and not _needs_recovery(pending_rows)
             and not any(
-                row.get("decision_id") == prefix.pending_decision_id
-                and row["record_type"] in {"attempt_started", "decision_resolved"}
-                for row in prefix.records
+                row["record_type"] == "decision_resolved"
+                or (row["record_type"] == "attempt_finished" and row["payload"]["status"] == "chosen")
+                for row in pending_rows
             )
         )
         for row in prefix.records:
@@ -331,7 +366,7 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
                             raise RuntimeError("Pending random choice differs from recorded selection")
                 elif choices:
                     action = ActionCodec(ruleset.target_score).decode(choices[-1]["chosen_id"])
-                elif any(row["record_type"] == "attempt_started" for row in pending):
+                elif _needs_recovery(pending):
                     actor = initial_state.current_seat
                     action = ConservativePolicy(ActionCodec(ruleset.target_score)).act(
                         observe(initial_state, actor, ActionCodec(ruleset.target_score))
@@ -395,6 +430,10 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         print("\nStopped before match completion.")
         return 130
     except (RuntimeError, OSError) as exc:
+        kind, _ = classify(exc)
+        if kind in PAUSE_KINDS:
+            print(f"Match paused ({kind}): {exc}", file=sys.stderr)
+            return PAUSE_EXIT_CODE
         parser.exit(1, f"Match stopped: {exc}\n")
     finally:
         summary = llm_summary(policies.values())
@@ -480,6 +519,11 @@ def _build_parser() -> argparse.ArgumentParser:
             help=f"Accepted returned model ID for team {team} (repeatable); others stop the match",
         )
         llm_options.add_argument(
+            f"--team-{team}-temperature",
+            type=float,
+            help=f"Sampling temperature for team {team}; overrides --temperature",
+        )
+        llm_options.add_argument(
             f"--team-{team}-no-temperature",
             action="store_true",
             help=f"Omit temperature for team {team} (models that reject it)",
@@ -502,6 +546,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--max-tokens", type=int, default=1024, help="Maximum output tokens per request"
     )
     llm_options.add_argument("--temperature", type=float, default=0.0)
+    llm_options.add_argument(
+        "--reasoning-max-tokens",
+        type=int,
+        help="Declared reasoning budget sent to every LLM seat (OpenRouter reasoning.max_tokens)",
+    )
     llm_options.add_argument(
         "--timeout", type=float, default=60.0, help="Request timeout in seconds"
     )
@@ -539,9 +588,14 @@ def _validate_options(args: argparse.Namespace, teams: tuple[str, str]) -> None:
     for team, kind in enumerate(teams):
         if kind != "llm" and any(
             getattr(args, f"team_{team}_{setting}") is not None
-            for setting in ("model", "base_url", "api_key_env", "provider", "expected_model")
+            for setting in ("model", "base_url", "api_key_env", "provider", "expected_model", "temperature")
         ) or (kind != "llm" and getattr(args, f"team_{team}_no_temperature")):
             raise ValueError(f"Team {team} model settings require --team-{team} llm")
+    for team in (0, 1):
+        if getattr(args, f"team_{team}_temperature") is not None and getattr(args, f"team_{team}_no_temperature"):
+            raise ValueError(f"Use either --team-{team}-temperature or --team-{team}-no-temperature")
+    if args.reasoning_max_tokens is not None and "llm" not in teams:
+        raise ValueError("--reasoning-max-tokens requires an llm policy")
     if "llm" in teams:
         for team, kind in enumerate(teams):
             if kind == "llm" and not (getattr(args, f"team_{team}_model") or args.model):
@@ -584,6 +638,7 @@ def _build_provider(
         max_tokens=args.max_tokens,
         temperature=temperature,
         include_reasoning=args.reasoning,
+        reasoning_max_tokens=args.reasoning_max_tokens,
         provider_order=provider_order,
         expected_models=expected_models,
     )

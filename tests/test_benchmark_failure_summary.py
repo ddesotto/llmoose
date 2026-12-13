@@ -39,7 +39,7 @@ def test_strict_failure_keeps_valid_recording_and_readable_cause(tmp_path, monke
 
 @pytest.mark.parametrize("raises", [False, True])
 def test_interrupt_exit_preserves_interrupt_semantics(monkeypatch, raises):
-    def interrupt(command):
+    def interrupt(command, guard=None):
         if raises:
             raise SystemExit(130)
         return 130

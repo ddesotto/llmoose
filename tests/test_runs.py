@@ -16,6 +16,7 @@ from llmoose.game.state import LanceResult, Phase, new_game
 from llmoose.observations.core import observe
 from llmoose.rules.hands import Lance
 from llmoose.rules.ruleset import Ruleset
+from llmoose.simulation.failures import PAUSE_EXIT_CODE
 from llmoose.simulation.reporting import LLMMetrics
 from llmoose.simulation.runs import score_game
 from llmoose.simulation.traces import load_trace, replay_trace
@@ -190,12 +191,23 @@ def test_failed_llm_run_keeps_attempt_and_partial_report(
     ]
     if failure == "interrupt":
         assert play_command(args) == 130
+    elif failure == "provider":
+        assert play_command(args) == PAUSE_EXIT_CODE
     else:
         with pytest.raises(SystemExit) as error:
             play_command(args)
         assert error.value.code == 1
     report = json.loads((directory / "report.json").read_text())
-    assert report["status"] == ("interrupted" if failure == "interrupt" else "failed")
+    assert report["status"] == ("failed" if failure == "invalid" else "paused")
+    if failure == "invalid":
+        result = json.loads((directory / "result.json").read_text())
+        assert (result["failure_kind"], result["failing_seat"]) == ("invalid_output", 3)
+    else:
+        pause = json.loads((directory / "pause.json").read_text())
+        kind = "provider_error" if failure == "provider" else "interrupted"
+        assert pause["failure_kind"] == kind
+        assert pause["failing_seat"] == (3 if failure == "provider" else None)
+        assert validate_run(directory, allow_partial=True)["status"] == "partial"
     assert report["game"]["winner"] is None
     assert report["game"]["actions"] == 0
     assert report["llm"]["total"]["requests"] == 1

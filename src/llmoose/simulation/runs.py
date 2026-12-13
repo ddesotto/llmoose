@@ -24,7 +24,10 @@ from llmoose.simulation.artifacts import (
     state_digest,
     write_checksums,
 )
+from llmoose.simulation.failures import PAUSE_KINDS, classify
 from llmoose.simulation.reporting import DecisionReporter
+
+PAUSE_FILE = "pause.json"
 
 
 def score_game(state: GameState, action_count: int) -> dict[str, object]:
@@ -98,6 +101,8 @@ class RunRecorder:
         self._current_policy_record: dict[str, object] | None = None
         self._current_policy_name: str | None = None
         self._resume_records = resume_records
+        # Re-asked attempts continue the numbering of a resumed decision.
+        self._attempt_offset = 0
 
     def __enter__(self) -> RunRecorder:
         self.started_at = datetime.now(timezone.utc).isoformat()
@@ -139,6 +144,9 @@ class RunRecorder:
                 if record.get("decision_id") == pending_id
             ]
             if pending and pending[0]["record_type"] == "decision_opened":
+                self._attempt_offset = sum(
+                    record["record_type"] == "attempt_started" for record in pending
+                )
                 self._current_decision_id = pending_id
                 self._current_policy_name = pending[0]["payload"]["policy"]
                 results = [
@@ -165,6 +173,7 @@ class RunRecorder:
         decision_id = f"{self.journal.match_id}:decision:{self.action_count}"
         self._current_decision_id = decision_id
         self._current_policy_record = None
+        self._attempt_offset = 0
         self._current_policy_name = self.metadata["teams"][int(actor) % 2]
         self.journal.append(
             "decision_opened",
@@ -192,6 +201,7 @@ class RunRecorder:
 
     def on_attempt_start(self, observation, attempt: int, messages, request_body) -> None:
         assert self.journal is not None and self._current_decision_id is not None
+        attempt += self._attempt_offset
         self.journal.append(
             "attempt_started",
             {
@@ -220,6 +230,15 @@ class RunRecorder:
                         key: self.metadata[key]
                         for key in ("temperature", "max_tokens", "timeout", "include_reasoning")
                     },
+                    # The seat's own sampling, when teams differ.
+                    **(
+                        {"temperature": self.metadata["temperatures"][int(observation.seat) % 2]}
+                        if "temperatures" in self.metadata else {}
+                    ),
+                    **(
+                        {"reasoning_max_tokens": self.metadata["reasoning_max_tokens"]}
+                        if self.metadata.get("reasoning_max_tokens") is not None else {}
+                    ),
                 },
             },
             decision_id=self._current_decision_id,
@@ -229,6 +248,8 @@ class RunRecorder:
     def on_policy_record(self, record: dict[str, object]) -> None:
         assert self.journal is not None and self._current_decision_id is not None
         status = str(record["status"])
+        if self._attempt_offset and status in {"chosen", "invalid", "provider_error", "interrupted", "fallback"}:
+            record["attempt"] = int(record["attempt"]) + self._attempt_offset
         self._current_policy_record = record
         payload = {key: value for key, value in record.items() if key != "messages"}
         payload["action_index"] = self.action_count
@@ -338,6 +359,13 @@ class RunRecorder:
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         if self._moves is not None:
             self._moves.close()
+        if exc_value is not None:
+            kind, seat = classify(exc_value)
+            if kind in PAUSE_KINDS:
+                self._pause(kind, seat, exc_value)
+                return
+        else:
+            kind, seat = None, None
         status = (
             "completed"
             if exc_type is None
@@ -392,6 +420,34 @@ class RunRecorder:
                 "scores": list(self.state.scores),
                 "winner": score_game(self.state, self.action_count)["winner"],
                 "error": str(exc_value) if exc_value is not None else None,
+                "failure_kind": kind,
+                "failing_seat": seat,
             },
         )
         write_checksums(self.directory)
+
+    def _pause(self, kind: str, seat: int | None, exc: BaseException) -> None:
+        """Leave the journal open-ended so a later run continues this match."""
+        assert self.journal is not None
+        self.journal.close()
+        atomic_json(self.directory / "report.json", {
+            "schema_version": 1,
+            **self.metadata,
+            "status": "paused",
+            "started_at": self.started_at,
+            "finished_at": None,
+            "elapsed_seconds": perf_counter() - self.started,
+            "error": str(exc),
+            "game": score_game(self.state, self.action_count),
+            "llm": self.decisions.metrics(),
+        })
+        atomic_json(self.directory / PAUSE_FILE, {
+            "schema_version": 1,
+            "run_id": self.metadata["run_id"],
+            "failure_kind": kind,
+            "failing_seat": seat,
+            "stop_reason": getattr(exc, "reason", kind),
+            "error": str(exc),
+            "actions": self.action_count,
+            "paused_at": datetime.now(timezone.utc).isoformat(),
+        })

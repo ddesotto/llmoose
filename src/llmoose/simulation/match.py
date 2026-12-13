@@ -11,6 +11,7 @@ from llmoose.game.engine import apply_action
 from llmoose.game.state import SEATS, GameState, Phase, Seat, new_game
 from llmoose.observations.core import observe
 from llmoose.rules.ruleset import Ruleset
+from llmoose.simulation.failures import StepLimitExceeded
 
 TransitionObserver = Callable[[GameState, Action, GameState], None]
 
@@ -58,7 +59,7 @@ def run_match(
     actions = list(initial_actions)
     while state.phase is not Phase.COMPLETE:
         if len(actions) >= max_steps:
-            raise RuntimeError("Match exceeded max_steps without reaching a winner")
+            raise StepLimitExceeded("Match exceeded max_steps without reaching a winner")
         actor = state.current_seat
         if actor is None:
             raise RuntimeError("A non-terminal state must name a current seat")

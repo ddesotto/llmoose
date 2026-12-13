@@ -8,6 +8,7 @@ from llmoose.agents.providers import Completion, ProviderError
 from llmoose.cli import play_command
 from llmoose.simulation.artifacts import read_journal
 from llmoose.simulation.evidence import read_evidence
+from llmoose.simulation.failures import PAUSE_EXIT_CODE
 from llmoose.simulation.traces import load_trace
 from llmoose.simulation.validation import (
     load_resume_prefix,
@@ -51,15 +52,18 @@ def test_model_attempts_are_linked_even_on_provider_failure(tmp_path, monkeypatc
         raise ProviderError("offline test failure")
 
     monkeypatch.setattr("llmoose.cli._build_provider", lambda *_, **__: provider)
-    with pytest.raises(SystemExit):
-        play_command(["--policy", "llm", "--model", "test/model", "--run-dir", str(directory)])
+    assert play_command(
+        ["--policy", "llm", "--model", "test/model", "--run-dir", str(directory)]
+    ) == PAUSE_EXIT_CODE
     records, _ = read_journal(directory / "records.jsonl")
     started = [row for row in records if row["record_type"] == "attempt_started"]
     finished = [row for row in records if row["record_type"] == "attempt_finished"]
     assert len(started) == len(finished) == 2
     assert [row["payload"]["status"] for row in finished] == ["invalid", "provider_error"]
     assert not any(row["record_type"] == "action_applied" for row in records)
-    assert validate_run(directory)["status"] == "finalized"
+    assert validate_run(directory, allow_partial=True)["status"] == "partial"
+    pause = json.loads((directory / "pause.json").read_text())
+    assert (pause["failure_kind"], pause["failing_seat"]) == ("provider_error", 3)
 
 
 def test_validator_detects_a_changed_reward_and_legacy_files_stay_readable(tmp_path):
@@ -304,23 +308,52 @@ def test_second_resume_cannot_extend_a_locked_run(tmp_path):
     assert (directory / "records.jsonl").read_bytes() == original
 
 
-def test_provider_error_before_hard_kill_resumes_with_explicit_fallback(tmp_path, monkeypatch):
+def _legal(messages):
+    first = messages[1]["content"].split("Legal actions (ID: meaning):\n")[1].splitlines()[0]
+    return Completion(json.dumps({"action_id": int(first.strip().split(': ', 1)[0])}))
+
+
+def test_paused_provider_error_resumes_by_asking_again(tmp_path, monkeypatch):
     directory = tmp_path / "run"
 
     def offline(_messages):
         raise ProviderError("offline")
 
     monkeypatch.setattr("llmoose.cli._build_provider", lambda *_, **__: offline)
-    with pytest.raises(SystemExit):
-        play_command([
-            "--team-0", "llm", "--team-1", "conservative", "--model", "test/model",
-            "--target-score", "2", "--run-dir", str(directory),
-        ])
-    _cut_after(
-        directory,
-        lambda row: row["record_type"] == "attempt_finished"
-        and row["payload"]["status"] == "provider_error",
+    assert play_command([
+        "--team-0", "llm", "--team-1", "conservative", "--model", "test/model",
+        "--target-score", "2", "--llm-strict", "--run-dir", str(directory),
+    ]) == PAUSE_EXIT_CODE
+    monkeypatch.setattr("llmoose.cli._build_provider", lambda *_, **__: _legal)
+    assert play_command(["--resume-run", str(directory)]) == 0
+    assert not (directory / "pause.json").exists()
+    records, _ = read_journal(directory / "records.jsonl")
+    assert not any(
+        row["record_type"] == "decision_resolved" and row["payload"]["status"] == "recovery_fallback"
+        for row in records
     )
+    first = next(row for row in records if row["record_type"] == "attempt_started")
+    rows = [row for row in records if row.get("decision_id") == first["decision_id"]]
+    started = [row["payload"]["attempt_number"] for row in rows if row["record_type"] == "attempt_started"]
+    finished = [row["payload"]["status"] for row in rows if row["record_type"] == "attempt_finished"]
+    assert (started, finished) == ([1, 2], ["provider_error", "chosen"])
+    assert validate_run(directory)["status"] == "finalized"
+
+
+def test_unknown_outcome_resumes_with_explicit_fallback(tmp_path, monkeypatch):
+    directory = tmp_path / "run"
+
+    def offline(_messages):
+        raise ProviderError("offline")
+
+    monkeypatch.setattr("llmoose.cli._build_provider", lambda *_, **__: offline)
+    assert play_command([
+        "--team-0", "llm", "--team-1", "conservative", "--model", "test/model",
+        "--target-score", "2", "--run-dir", str(directory),
+    ]) == PAUSE_EXIT_CODE
+    # A hard kill after the request was sent leaves its outcome unknown.
+    _cut_after(directory, lambda row: row["record_type"] == "attempt_started")
+
     def legal(messages):
         first = messages[1]["content"].split("Legal actions (ID: meaning):\n")[1].splitlines()[0]
         return Completion(json.dumps({"action_id": int(first.strip().split(': ', 1)[0])}))
