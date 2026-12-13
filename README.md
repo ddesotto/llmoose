@@ -499,10 +499,13 @@ grading, and disjoint training/development/test deal allocations. Start with
 
 ## Public replay site
 
-`site/` holds a static results page and replay viewer for the competition pilot.
-Its data is a committed public export in `site/data/pilot-v1/`: the leaderboard,
-protocol and limitations (`results.json`), plus one spectator replay per game with
-each model's returned reasoning text. Regenerate it from the private track:
+`site/` holds the static site for the competition pilot: a home page, standings
+(`/c/<competition>/`), a match list and per-match replay (`/c/<competition>/games/`),
+and a scouting report per model (`/models/<name>/`). The old `/benchmark/` and
+`/game/?id=` links still resolve. Its data is a committed public export in
+`site/data/pilot-v1/`: the leaderboard, match index and tags (`results.json`), one
+spectator replay per game with each model's returned reasoning text and legal
+moves, and per-model statistics (`models/`). Regenerate it from the private track:
 
 ```bash
 uv run --frozen llmoose-export-public \
@@ -524,8 +527,8 @@ npx wrangler@4 deploy
 
 Cloudflare Workers Builds deploys `main` and gives pull requests a preview URL.
 Its build command needs no packages: `PYTHONPATH=src python3 scripts/build_site.py`.
-Everything in `dist/` is public. The build copies only the page shell, its assets,
-and `site/data/`.
+Everything in `dist/` is public. The build writes the page shell at every route
+and copies only `site/` assets and `site/data/`.
 
 # References
 - [RLCard](https://github.com/datamllab/rlcard),

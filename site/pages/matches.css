@@ -1,0 +1,67 @@
+/* Matches page. */
+.matches { --page-gap: var(--s-5); }
+
+.match-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.match-chips .filter-chip:disabled { opacity: .4; cursor: default; border-color: var(--surface-edge); }
+.match-chips .who { padding: 0 var(--s-3) 0 14px; border-color: var(--gold); color: var(--gold); }
+.match-chips .who .x { font-size: var(--t-xl); line-height: 1; }
+
+.match-filters { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: flex-end; padding: 14px; }
+.match-filters .field { display: flex; flex-direction: column; gap: var(--s-1); }
+.match-filters select:disabled { opacity: .5; cursor: default; }
+.match-filters .count { flex: 1; text-align: right; white-space: nowrap; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; }
+
+.match-list table { table-layout: fixed; }
+.match-list th:nth-child(1) { width: 7%; }
+.match-list th:nth-child(2), .match-list th:nth-child(3) { width: 19%; }
+.match-list th:nth-child(4) { width: 10%; }
+.match-list th:nth-child(5), .match-list th:nth-child(6), .match-list th:nth-child(7) { width: 7%; }
+.match-list th:nth-child(8) { width: 14%; }
+.match-list th:nth-child(9) { width: 10%; }
+.match-list td { padding-top: 10px; padding-bottom: 10px; }
+.match-list tbody tr[data-href] { cursor: pointer; }
+.match-list tbody tr[data-href]:hover > td, .match-list tbody tr:focus-within > td { background: var(--surface-deep); }
+
+.matches .team { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; max-width: 100%; }
+.matches .team .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matches .team:not(.won) .name { opacity: .75; }
+.matches .c-score { white-space: nowrap; }
+.matches .c-score .won { text-shadow: 2px 2px 0 #000; }
+.matches .m-label { display: none; }
+.matches .c-tags .tag-chips { gap: 6px; }
+.matches .failed { color: var(--text-dim); }
+.matches .go { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--s-3); width: 100%; }
+.matches .mirror { display: inline-flex; color: var(--text-mute); }
+.matches .mirror:hover { color: var(--text); }
+.matches .is-failed .team .name { opacity: 1; }
+
+@media (max-width: 1100px) {
+  .match-list th:nth-child(5), .match-list .c-margin { display: none; }
+}
+
+/* Phones: each row becomes a card. */
+@media (max-width: 720px) {
+  .match-filters { gap: var(--s-3); }
+  .match-filters .field { flex: 1 1 140px; }
+  .match-filters select { width: 100%; }
+  .match-filters .field:has([name=seed]) { flex: 0 1 90px; }
+  .match-filters .count { flex-basis: 100%; min-height: 0; }
+  .match-list table, .match-list tbody { display: block; }
+  .match-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .match-list tbody tr {
+    display: grid; gap: 6px var(--s-3); padding: var(--s-3) 14px;
+    grid-template-columns: auto auto auto 1fr auto;
+    grid-template-areas: "ns ns ns ns score" "ew ew ew ew score" "a b c d d" "tags tags tags tags go";
+    border-bottom: 2px solid var(--rule);
+  }
+  .match-list tbody tr:last-child { border-bottom: 0; }
+  .match-list tbody td { display: block; padding: 0; border: 0; }
+  .match-list .c-ns { grid-area: ns; } .match-list .c-ew { grid-area: ew; }
+  .match-list .c-score { grid-area: score; align-self: center; font-size: var(--t-xl); }
+  .match-list .c-seed, .match-list .c-margin, .match-list .c-hands, .match-list .c-moves { display: block; font-size: var(--t-s); }
+  .match-list .c-seed { grid-area: a; } .match-list .c-margin { grid-area: b; } .match-list .c-hands { grid-area: c; } .match-list .c-moves { grid-area: d; }
+  .match-list .c-tags { grid-area: tags; align-self: center; }
+  .match-list .c-go { grid-area: go; align-self: center; }
+  .matches .m-label { display: inline; }
+  .match-list .empty td { padding: var(--s-3) 14px; }
+}
