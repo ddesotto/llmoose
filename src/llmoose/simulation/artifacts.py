@@ -191,6 +191,7 @@ def build_manifest(
                         "provider_order": metadata["provider_orders"][int(seat) % 2],
                         "expected_models": metadata["expected_models"][int(seat) % 2],
                         "temperature": metadata["temperatures"][int(seat) % 2],
+                        "reasoning_max_tokens": metadata.get("reasoning_max_tokens"),
                     }
                     if "provider_orders" in metadata
                     else {}

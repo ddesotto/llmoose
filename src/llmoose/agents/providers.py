@@ -72,6 +72,7 @@ class ChatCompletionProvider:
     max_tokens: int = 1024
     temperature: float | None = 0.0
     include_reasoning: bool = False
+    reasoning_max_tokens: int | None = None
     provider_order: str | None = None
     expected_models: tuple[str, ...] = ()
 
@@ -91,6 +92,8 @@ class ChatCompletionProvider:
             raise ValueError("Timeout must be finite and positive")
         if self.max_tokens < 1:
             raise ValueError("max_tokens must be positive")
+        if self.reasoning_max_tokens is not None and not 0 < self.reasoning_max_tokens < self.max_tokens:
+            raise ValueError("The reasoning budget must be positive and below max_tokens")
         if self.temperature is not None and (
             not math.isfinite(self.temperature) or not 0 <= self.temperature <= 2
         ):
@@ -224,8 +227,13 @@ class ChatCompletionProvider:
         }
         if self.temperature is not None:
             body["temperature"] = self.temperature
+        reasoning: dict[str, object] = {}
         if self.include_reasoning:
-            body["reasoning"] = {"enabled": True, "exclude": False}
+            reasoning.update(enabled=True, exclude=False)
+        if self.reasoning_max_tokens is not None:
+            reasoning["max_tokens"] = self.reasoning_max_tokens
+        if reasoning:
+            body["reasoning"] = reasoning
         routing: dict[str, object] = {}
         if self.provider_order is not None:
             routing.update(order=[self.provider_order], allow_fallbacks=False)

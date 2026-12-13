@@ -230,6 +230,15 @@ class RunRecorder:
                         key: self.metadata[key]
                         for key in ("temperature", "max_tokens", "timeout", "include_reasoning")
                     },
+                    # The seat's own sampling, when teams differ.
+                    **(
+                        {"temperature": self.metadata["temperatures"][int(observation.seat) % 2]}
+                        if "temperatures" in self.metadata else {}
+                    ),
+                    **(
+                        {"reasoning_max_tokens": self.metadata["reasoning_max_tokens"]}
+                        if self.metadata.get("reasoning_max_tokens") is not None else {}
+                    ),
                 },
             },
             decision_id=self._current_decision_id,

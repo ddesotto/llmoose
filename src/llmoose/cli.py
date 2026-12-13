@@ -121,7 +121,9 @@ def _play_with_options(
         orders = intent.get("provider_orders", [None, None])
         expected = intent.get("expected_models", [[], []])
         temperatures = intent.get("temperatures", [args.temperature] * 2)
+        args.reasoning_max_tokens = intent.get("reasoning_max_tokens")
         for team in (0, 1):
+            setattr(args, f"team_{team}_temperature", temperatures[team])
             setattr(args, f"team_{team}_provider", orders[team])
             setattr(args, f"team_{team}_expected_model", list(expected[team]) or None)
             setattr(
@@ -149,7 +151,8 @@ def _play_with_options(
         )
         temperatures = tuple(
             None if teams[team] != "llm" or getattr(args, f"team_{team}_no_temperature")
-            else args.temperature
+            else args.temperature if getattr(args, f"team_{team}_temperature") is None
+            else getattr(args, f"team_{team}_temperature")
             for team in (0, 1)
         )
         providers = {
@@ -208,6 +211,7 @@ def _play_with_options(
         "strict": args.llm_strict,
         "llm_response_mode": args.llm_response_mode,
         "include_reasoning": args.reasoning,
+        "reasoning_max_tokens": args.reasoning_max_tokens,
         "provider_orders": list(orders),
         "expected_models": [list(accepted) for accepted in expected],
         "temperatures": list(temperatures),
@@ -515,6 +519,11 @@ def _build_parser() -> argparse.ArgumentParser:
             help=f"Accepted returned model ID for team {team} (repeatable); others stop the match",
         )
         llm_options.add_argument(
+            f"--team-{team}-temperature",
+            type=float,
+            help=f"Sampling temperature for team {team}; overrides --temperature",
+        )
+        llm_options.add_argument(
             f"--team-{team}-no-temperature",
             action="store_true",
             help=f"Omit temperature for team {team} (models that reject it)",
@@ -537,6 +546,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--max-tokens", type=int, default=1024, help="Maximum output tokens per request"
     )
     llm_options.add_argument("--temperature", type=float, default=0.0)
+    llm_options.add_argument(
+        "--reasoning-max-tokens",
+        type=int,
+        help="Declared reasoning budget sent to every LLM seat (OpenRouter reasoning.max_tokens)",
+    )
     llm_options.add_argument(
         "--timeout", type=float, default=60.0, help="Request timeout in seconds"
     )
@@ -574,9 +588,14 @@ def _validate_options(args: argparse.Namespace, teams: tuple[str, str]) -> None:
     for team, kind in enumerate(teams):
         if kind != "llm" and any(
             getattr(args, f"team_{team}_{setting}") is not None
-            for setting in ("model", "base_url", "api_key_env", "provider", "expected_model")
+            for setting in ("model", "base_url", "api_key_env", "provider", "expected_model", "temperature")
         ) or (kind != "llm" and getattr(args, f"team_{team}_no_temperature")):
             raise ValueError(f"Team {team} model settings require --team-{team} llm")
+    for team in (0, 1):
+        if getattr(args, f"team_{team}_temperature") is not None and getattr(args, f"team_{team}_no_temperature"):
+            raise ValueError(f"Use either --team-{team}-temperature or --team-{team}-no-temperature")
+    if args.reasoning_max_tokens is not None and "llm" not in teams:
+        raise ValueError("--reasoning-max-tokens requires an llm policy")
     if "llm" in teams:
         for team, kind in enumerate(teams):
             if kind == "llm" and not (getattr(args, f"team_{team}_model") or args.model):
@@ -619,6 +638,7 @@ def _build_provider(
         max_tokens=args.max_tokens,
         temperature=temperature,
         include_reasoning=args.reasoning,
+        reasoning_max_tokens=args.reasoning_max_tokens,
         provider_order=provider_order,
         expected_models=expected_models,
     )
