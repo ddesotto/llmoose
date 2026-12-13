@@ -46,6 +46,7 @@ def _side(manifest: dict[str, Any], name: str) -> dict[str, Any]:
         "sampling": {
             "temperature": model["temperature"],
             "temperature_supported": model["temperature"] is not None,
+            "temperature_note": model["temperature_note"],
         },
     }
 
@@ -66,6 +67,7 @@ def pair_manifest(manifest: dict[str, Any], track: str, pairing: list[str], sour
         "model_settings": {
             "prompt_version": settings["prompt_version"],
             "max_tokens": settings["max_tokens"],
+            "reasoning_max_tokens": settings.get("reasoning_max_tokens"),
             "timeout": settings["timeout_seconds"],
             "strict": settings["unassisted"],
             "response_mode": settings["llm_response_mode"],

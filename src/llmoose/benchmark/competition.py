@@ -15,7 +15,7 @@ from llmoose.benchmark.contract import development_manifest, fingerprint, load_d
 from llmoose.rules.ruleset import RULESET_IDS
 
 MANIFEST_FILE = "competition_v1.json"
-FROZEN_SHA256 = "d28904ad6eee69091703d37dcaec672018b43a41adb2dc6d7c5138bbe9baebfc"
+FROZEN_SHA256 = "6f410e4ccb58a213804194ea37f46de30f38ecd08de34ff9f335d54887569374"
 TRACKS = ("smoke", "publication")
 FAILURE_POLICY = {
     "invalid_output": "forfeit", "truncated": "forfeit",
@@ -50,14 +50,17 @@ def validate(manifest: dict[str, Any]) -> None:
         _require(bool(m["provider"].strip()), f"{m['name']}: provider pin required")
         t = m["temperature"]
         _require(t is None or (math.isfinite(t) and 0 <= t <= 2), f"{m['name']}: bad temperature")
-        _require(t is not None or bool(m.get("temperature_note")),
-                 f"{m['name']}: explain an omitted temperature")
+        _require(bool(m.get("temperature_note")),
+                 f"{m['name']}: cite the vendor source of its temperature, or why it is omitted")
         _require(bool(m["reasoning"]), f"{m['name']}: label reasoning settings")
     s = manifest["settings"]
     _require(s["ruleset"] in RULESET_IDS, "Unknown ruleset")
     _require(s["prompt_version"] in PROMPT_VERSIONS, "Unknown prompt version")
     _require(s["llm_response_mode"] in {"strict", "compatible"}, "Unknown response mode")
     _require(s["max_tokens"] >= 1 and s["timeout_seconds"] > 0, "Bad token or timeout limit")
+    budget = s.get("reasoning_max_tokens")
+    _require(budget is None or (type(budget) is int and 0 < budget < s["max_tokens"]),
+             "The reasoning budget must be a positive integer below max_tokens")
     _require(set(manifest["tracks"]) == set(TRACKS), f"Tracks must be {TRACKS}")
     used: set[int] = set()
     for name, track in manifest["tracks"].items():
@@ -111,15 +114,15 @@ def play_args(manifest: dict[str, Any], job: dict[str, Any], run_dir: str) -> li
         "--prompt-version", str(s["prompt_version"]),
         "--llm-response-mode", s["llm_response_mode"],
         "--max-tokens", str(s["max_tokens"]), "--timeout", str(s["timeout_seconds"]),
-        "--temperature", "0.0",
     ]
+    if s.get("reasoning_max_tokens") is not None:
+        argv += ["--reasoning-max-tokens", str(s["reasoning_max_tokens"])]
     if s["unassisted"]:
         argv.append("--llm-strict")
     if s["include_reasoning"]:
         argv.append("--reasoning")
     for team, name in enumerate(job["teams"]):
         m = by_name[name]
-        _require(m["temperature"] in (None, 0.0), "play_args supports temperature 0 or omitted")
         argv += [
             f"--team-{team}-model", m["model"],
             f"--team-{team}-base-url", manifest["endpoint"]["base_url"],
@@ -130,6 +133,8 @@ def play_args(manifest: dict[str, Any], job: dict[str, Any], run_dir: str) -> li
             argv += [f"--team-{team}-expected-model", accepted]
         if m["temperature"] is None:
             argv.append(f"--team-{team}-no-temperature")
+        else:
+            argv += [f"--team-{team}-temperature", str(m["temperature"])]
     return argv
 
 
@@ -159,6 +164,10 @@ def check_catalog(manifest: dict[str, Any], fetch=_get_json) -> list[str]:
             problems.append(f"{m['name']}: provider {m['provider']!r} no longer serves it")
         elif (pinned[0].get("max_completion_tokens") or math.inf) < manifest["settings"]["max_tokens"]:
             problems.append(f"{m['name']}: provider caps output below max_tokens")
+        if pinned and manifest["settings"].get("reasoning_max_tokens") is not None and (
+            "reasoning" not in (pinned[0].get("supported_parameters") or params)
+        ):
+            problems.append(f"{m['name']}: provider does not accept a reasoning budget")
     return problems
 
 

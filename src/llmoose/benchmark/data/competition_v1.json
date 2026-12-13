@@ -25,8 +25,9 @@
         "thinkingmachines/inkling-2-small-20261107"
       ],
       "provider": "together",
-      "temperature": 0.0,
-      "reasoning": "provider default; not requested, effort and hidden tokens unobservable"
+      "temperature": 1.0,
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage",
+      "temperature_note": "vendor-recommended 1.0 (Thinking Machines launch evaluations and Unsloth Inkling guide); temperature is model-specific, not a global setting"
     },
     {
       "name": "minimax-m3.1-flash",
@@ -36,8 +37,9 @@
         "minimax/minimax-m3.1-flash-20261019"
       ],
       "provider": "together",
-      "temperature": 0.0,
-      "reasoning": "provider default; not requested, effort and hidden tokens unobservable"
+      "temperature": 1.0,
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage",
+      "temperature_note": "vendor-recommended 1.0 with top_p 0.95 (MiniMax model card via vLLM recipe and model profiles); only temperature is sent"
     },
     {
       "name": "gpt-6.1-terra",
@@ -49,7 +51,7 @@
       "provider": "openai",
       "temperature": null,
       "temperature_note": "unsupported by the model; omitted, provider default applies",
-      "reasoning": "provider default; not requested, effort and hidden tokens unobservable"
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage"
     }
   ],
   "settings": {
@@ -60,7 +62,9 @@
     "include_reasoning": false,
     "max_tokens": 16384,
     "timeout_seconds": 300.0,
-    "compute_note": "Equal output-token caps do not mean equal compute; hidden reasoning differs by model and provider. In the target-8 smoke run, reasoning per legal answer was 0-71 tokens for GPT-6.1 Terra versus hundreds to thousands for Inkling and MiniMax. The cap is sized so occasional long reasoning does not truncate the answer."
+    "compute_note": "Every model gets the same declared reasoning budget (8000 tokens) inside max_tokens 16384; equal budgets are not equal compute. Without a budget, Inkling and MiniMax sometimes deliberated or looped until the output cap and forfeited (smoke runs at 4096 and 16384). In a 20-request probe with vendor temperature and the budget, reasoning per legal answer was 38-2034 tokens (Inkling), 23-217 (MiniMax) and 20-23 (GPT-6.1 Terra), with no truncations.",
+    "reasoning_max_tokens": 8000,
+    "sampling_policy": "Each model uses its vendor-recommended temperature, recorded with its source; it is omitted where the API rejects it."
   },
   "tracks": {
     "smoke": {
