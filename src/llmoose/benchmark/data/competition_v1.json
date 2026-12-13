@@ -58,9 +58,9 @@
     "llm_response_mode": "compatible",
     "unassisted": true,
     "include_reasoning": false,
-    "max_tokens": 4096,
-    "timeout_seconds": 120.0,
-    "compute_note": "Equal output-token caps do not mean equal compute; hidden reasoning differs by model and provider."
+    "max_tokens": 16384,
+    "timeout_seconds": 300.0,
+    "compute_note": "Equal output-token caps do not mean equal compute; hidden reasoning differs by model and provider. In the target-8 smoke run, reasoning per legal answer was 0-71 tokens for GPT-6.1 Terra versus hundreds to thousands for Inkling and MiniMax. The cap is sized so occasional long reasoning does not truncate the answer."
   },
   "tracks": {
     "smoke": {
