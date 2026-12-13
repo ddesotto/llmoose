@@ -111,3 +111,44 @@ results table from `failure_policy`; runs record facts only.
 
 Run collection from a frozen checkout so that resume keeps matching the source:
 `git worktree add ../llmoose-bench <tag>` and run the queue there.
+
+## Results table (TASK-06)
+
+`llmoose-leaderboard --track smoke|publication [--min-pairs N] [--min-coverage F]`
+reads one queue track and writes `leaderboard/` beside `queue.json`. The canonical
+file is `leaderboard.json`. `models.csv`, `matrix.csv`, `games.csv`, and
+`leaderboard.md` are rendered from it. It never resumes, recovers, or locks a run.
+Every planned game is re-derived from its run directory with read-only validation;
+`summary.json` is only cross-checked, and a disagreement is listed as a warning.
+A pair suite whose protocol or participant identity differs from the frozen
+competition is refused.
+
+`failure_policy` is applied in this order. Any substituted move excludes the game,
+even one that later ended in a forfeit. Invalid or truncated output forfeits the game
+to the other partnership, or excludes it when the failing side is unknown. Other
+failures are excluded. Budget halts and unstarted games are "not run".
+
+A pairing's win rate uses complete mirrored pairs only. A model's score is the
+equal-weight mean over its opponents. The range "if excluded had finished" re-scores
+every seed whose two games both started, counting each excluded game as a loss and
+then as a win. The score can fall outside that range; the table marks it. A
+natural-only win rate and forfeit counts are shown as diagnostics. Margins use
+naturally finished games only.
+
+Intervals resample whole seeds across all pairings (2000 draws, seed 2026). A
+resample without a complete pair for a model is skipped. More than 5% skipped
+means no interval. A model is ranked only with at least `--min-pairs` complete pairs
+and `--min-coverage` pair coverage against every opponent, and only on a scored
+track. Ranks are shared unless the 95% interval of the score difference excludes
+zero. No multiple-comparison correction is applied. Telemetry covers every game
+played. Unreported usage is unknown, never zero. Elo is not implemented.
+
+A descriptive section compares the results with a frozen snapshot of the Artificial
+Analysis Intelligence Index (`benchmark/data/intelligence_index_v1.json`). It shows
+Mus order next to index order, and measured cost per game. The snapshot is a fixed
+baseline: each value is taken at the model's default reasoning effort, not the headline
+score. Competition v1 declares an 8000-token reasoning budget, so every model carries
+the flag "reasoning setting changed since the snapshot". A missing model stays
+unknown. The snapshot is separate from the competition hash; refreshing it never
+invalidates games. It is never part of the Mus score or ranks. Spearman correlation
+is computed only with at least five models.

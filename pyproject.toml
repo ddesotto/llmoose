@@ -34,6 +34,7 @@ llmoose-diagnose = "llmoose.benchmark.diagnostics:diagnostic_command"
 llmoose-bench = "llmoose.benchmark.runner:benchmark_command"
 llmoose-competition = "llmoose.benchmark.competition:competition_command"
 llmoose-queue = "llmoose.benchmark.queue:queue_command"
+llmoose-leaderboard = "llmoose.benchmark.leaderboard:leaderboard_command"
 
 [tool.setuptools.packages.find]
 where = ["src"]
