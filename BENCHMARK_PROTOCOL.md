@@ -36,7 +36,7 @@ the pins against OpenRouter's public catalog (no key, no cost). Changing the fil
 without publishing a new version is refused.
 
 - **Models (OpenRouter):** `thinkingmachines/inkling-2-small` (provider together),
-  `deepseek/deepseek-v4.1-flash-1017` (deepseek), `openai/gpt-6.1-terra` (openai).
+  `minimax/minimax-m3.1-flash` (together), `openai/gpt-6.1-terra` (openai).
   Each request pins one provider with fallbacks off, and a free catalog preflight
   runs before each run. Responses may name the requested alias or its dated slug;
   a missing provider field is recorded as unobserved. A different named model or

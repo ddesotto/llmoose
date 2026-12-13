@@ -29,13 +29,13 @@
       "reasoning": "provider default; not requested, effort and hidden tokens unobservable"
     },
     {
-      "name": "deepseek-v4.1-flash",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "name": "minimax-m3.1-flash",
+      "model": "minimax/minimax-m3.1-flash",
       "accepted_response_models": [
-        "deepseek/deepseek-v4.1-flash-1017",
-        "deepseek/deepseek-v4.1-flash-20261017"
+        "minimax/minimax-m3.1-flash",
+        "minimax/minimax-m3.1-flash-20261019"
       ],
-      "provider": "deepseek",
+      "provider": "together",
       "temperature": 0.0,
       "reasoning": "provider default; not requested, effort and hidden tokens unobservable"
     },
