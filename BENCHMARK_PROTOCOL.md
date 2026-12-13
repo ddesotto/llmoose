@@ -43,10 +43,17 @@ without publishing a new version is refused.
   provider stops the game as a model mismatch.
 - **Settings:** federation ruleset, prompt v5, compatible parsing, unassisted,
   16384 output tokens, 300 s timeout, 1000 steps, dealer NORTH (not rotated).
-  Temperature 0, except GPT-6.1 Terra, which rejects the parameter and runs at its
-  provider default. Reasoning is never requested; hidden reasoning is unobservable,
-  so equal token caps are not equal compute. A 4096 cap truncated 6 of 27 smoke
-  requests during reasoning, hence the larger cap.
+  Temperature is model-specific, not global: Inkling and MiniMax use their
+  vendor-recommended 1.0 (source recorded per model); GPT-6.1 Terra rejects the
+  parameter and runs at its provider default. Every model gets the same declared
+  reasoning budget (`reasoning.max_tokens` 8000); providers may apply it as an
+  effort level, so equal budgets are not equal compute.
+- **Why a reasoning budget:** without one, Inkling and MiniMax sometimes reasoned
+  until the output cap (at 4096 and again at 16384) and returned no move, which
+  forfeits the game. A forfeit on the first failure turns even a small per-request rate
+  into lost games (about 60 decisions per side at target 40). A 48-request probe found
+  the budget removed these runaways where temperature changes alone did not; the
+  smoke run then finished 6/6 games with 132 legal responses and no truncations.
 - **Seeds:** smoke uses development seed 1000 at target 8 (6 games, never scored).
   Publication uses test seeds 2000–2004 at target 40 (30 games). Training uses only
   the train group (0–199).

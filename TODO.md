@@ -60,7 +60,7 @@ with `llmoose-competition [--plan smoke|publication] [--check-catalog]`. See
 
 - [x] Let current benchmark integration finish; require the test suite to pass.
       Check model attribution, mirroring, resume, and failure accounting.
-- [ ] Smoke-test every pairing on one mirrored seed pair. Inspect conversations,
+- [x] Smoke-test every pairing on one mirrored seed pair. Inspect conversations,
       validate runs, and measure actual requests, latency, tokens, and reported cost.
       Target-8 smoke results must remain separate from target-40 leaderboard games.
 - [x] Add a thin round-robin queue over the existing pair runner: stable job IDs,
@@ -69,17 +69,19 @@ with `llmoose-competition [--plan smoke|publication] [--check-catalog]`. See
 - [x] Add request and wall-clock limits plus a spending guard before unattended
       execution. Use a provider-side hard budget where available; missing usage
       is unknown, not free, and reported cost may arrive after a request completes.
-- [ ] Predeclare a pilot of 5 mirrored seeds per pairing: three models produce
+- [x] Predeclare a pilot of 5 mirrored seeds per pairing: three models produce
       3 pairings × 5 seeds × 2 assignments = 30 games. Reduce the planned pilot
       before starting if smoke measurements exceed the available time/budget.
-- [ ] Preserve a frozen executable source checkout during collection. Resume
+- [x] Preserve a frozen executable source checkout during collection. Resume
       requires matching source; code/config changes start a new suite identity.
 
 **Done when:** every planned game has a durable completed or explicit incomplete
 status, and restarting the queue reuses validated work without duplicating scores.
-Built: `llmoose-queue --track smoke|publication` (see BENCHMARK_PROTOCOL.md). Environment
-stops (provider error, budget, model mismatch, Ctrl-C) pause a game; rerunning resumes it.
-The current pair runner is usable manually while the queue is being implemented.
+Built: `llmoose-queue --track smoke|publication` (see BENCHMARK_PROTOCOL.md).
+Environment stops (provider error, budget, model mismatch, Ctrl-C) pause a game;
+rerunning resumes it. Smoke passed 6/6 after adding a reasoning budget. The 30-game
+pilot runs from tag `bench-pilot-v1` in a separate worktree. Remaining: finish the
+pilot, resume any paused games, and confirm a final rerun sends no requests.
 
 ### TASK-06 — Build the results table
 
