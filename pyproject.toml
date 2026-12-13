@@ -33,6 +33,7 @@ llmoose-validate = "llmoose.simulation.validation:validate_command"
 llmoose-diagnose = "llmoose.benchmark.diagnostics:diagnostic_command"
 llmoose-bench = "llmoose.benchmark.runner:benchmark_command"
 llmoose-competition = "llmoose.benchmark.competition:competition_command"
+llmoose-queue = "llmoose.benchmark.queue:queue_command"
 
 [tool.setuptools.packages.find]
 where = ["src"]

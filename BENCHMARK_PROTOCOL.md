@@ -78,3 +78,29 @@ without publishing a new version is refused.
   never receives. A future Mus dataset must keep acting-seat information and
   teacher-only search features separate.
 
+
+## Competition queue (TASK-12)
+
+`llmoose-queue --track smoke|publication [--max-cost-usd X] [--max-requests N]
+[--max-wall-seconds S]` runs every pairing of `competition_v1.json` one game at a
+time under `runs/competitions/<competition_id>/<track>/`: `queue.json` (identity,
+per-pairing status, spend), `ledger.jsonl` (one line per finished request), and
+`pairs/<a>~<b>/` pair suites (schema v2). The first name in a pairing is the candidate.
+Rerunning the same command reuses finalized games and resumes the rest; a changed
+source or competition hash is refused, so start a new directory instead.
+
+Every game row has a `failure_kind`. Invalid output, truncation and the step
+limit finalize a game. Provider errors, model mismatches, local limits and
+interruptions pause it: the next run asks again when the last attempt is known to
+have failed. A request whose outcome is unknown is never resent; it gets a
+recorded `recovery_fallback`. A model mismatch or local limit halts the queue,
+and the remaining games are listed as `not_started` with a `stop_reason`.
+
+Local limits are checked before each request and are not part of the suite identity,
+so raising a cap continues the same suite. They are a soft guard: cost reported after
+a request, and requests without reported cost, can exceed them. Set a credit limit on
+the provider key as the hard stop. Forfeit and exclusion rules are applied by the
+results table from `failure_policy`; runs record facts only.
+
+Run collection from a frozen checkout so that resume keeps matching the source:
+`git worktree add ../llmoose-bench <tag>` and run the queue there.

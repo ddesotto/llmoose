@@ -58,15 +58,15 @@ with `llmoose-competition [--plan smoke|publication] [--check-catalog]`. See
 
 ### TASK-12 — Run and resume the games
 
-- [ ] Let current benchmark integration finish; require the test suite to pass.
+- [x] Let current benchmark integration finish; require the test suite to pass.
       Check model attribution, mirroring, resume, and failure accounting.
 - [ ] Smoke-test every pairing on one mirrored seed pair. Inspect conversations,
       validate runs, and measure actual requests, latency, tokens, and reported cost.
       Target-8 smoke results must remain separate from target-40 leaderboard games.
-- [ ] Add a thin round-robin queue over the existing pair runner: stable job IDs,
+- [x] Add a thin round-robin queue over the existing pair runner: stable job IDs,
       distinct output directories, progress, and resume. Start sequentially;
       add small bounded concurrency only if the measured runtime requires it.
-- [ ] Add request and wall-clock limits plus a spending guard before unattended
+- [x] Add request and wall-clock limits plus a spending guard before unattended
       execution. Use a provider-side hard budget where available; missing usage
       is unknown, not free, and reported cost may arrive after a request completes.
 - [ ] Predeclare a pilot of 5 mirrored seeds per pairing: three models produce
@@ -77,6 +77,8 @@ with `llmoose-competition [--plan smoke|publication] [--check-catalog]`. See
 
 **Done when:** every planned game has a durable completed or explicit incomplete
 status, and restarting the queue reuses validated work without duplicating scores.
+Built: `llmoose-queue --track smoke|publication` (see BENCHMARK_PROTOCOL.md). Environment
+stops (provider error, budget, model mismatch, Ctrl-C) pause a game; rerunning resumes it.
 The current pair runner is usable manually while the queue is being implemented.
 
 ### TASK-06 — Build the results table
