@@ -126,6 +126,17 @@ the static site's Results page reads it. Remaining: the `docs/` decision.
 
 ## Overnight and next: more evidence and a viewer
 
+### Competition v2 — small models under $20
+
+- [x] Freeze `competition_v2.json` (tag `bench-v2`): Inkling-2-Small and MiniMax M3.1
+      Flash from v1, plus Inkling-2-Mini (the TASK-04 parent), Qwen4-35B-A3B, DeepSeek
+      V4.1 Flash, Claude Haiku 5.5, Gemma 4 26B-A4B and Mistral Small 4. Same prompt
+      and settings as v1; fresh test seeds 2005-2009; 28 pairings x 10 = 280 games.
+- [ ] Smoke every pairing (`--competition v2 --track smoke`, $2 cap) and check returned
+      identities, invalid output, and cost per game before the publication run.
+- [ ] Run publication with a hard cap so all of v2 stays within **$20**, then build the
+      leaderboard and export it to `site/data/v2/`.
+
 ### Expand the frozen competition (continues TASK-12)
 
 - [ ] After the pilot, predeclare the next seed batch using measured cost/runtime.
@@ -170,6 +181,21 @@ Uses the existing TASK-18 recording foundation.
       demonstrations, not optimal-action labels or complete on-policy RL records.
 
 ### TASK-04 — One small supervised experiment
+
+**Decided 2026-12-13:** student = **Inkling-2-Mini** (Apache-2.0, 26B MoE / ~3.4B active),
+LoRA on **Tinker** (hosted). Qwen3.5-4B is the fallback. The untuned parent plays in
+competition v2, which is the baseline the tuned model must beat.
+
+Plan:
+1. Collect teacher games on **train deals only** (seeds 0-199): teacher self-play with
+   the strongest affordable v2/v1 model, same prompt v5 and strict mode.
+2. `llmoose-demos <runs> --output demos.jsonl` exports chosen decisions (forced moves,
+   retries and fallbacks skipped; evaluation seeds refused) with messages, the
+   `{"action_id": N}` target, the teacher's reasoning, and provenance.
+3. On Tinker: render with the model's chat template, mask the loss to the assistant
+   answer, deliberately overfit ~50 examples, then a small LoRA run. Save and reload.
+4. Serve the tuned sampler behind the same policy interface and play it against the
+   untuned parent on unseen deal groups (development seeds), then on fresh test seeds.
 
 Includes TASK-13 knowledge evaluation.
 
