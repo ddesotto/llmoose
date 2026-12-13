@@ -107,8 +107,10 @@ class TinkerSFT:
             samples.append(dict(id=r["id"], answer=text, tokens=len(tokens), **g))
         return summarize(grades), samples
 
-    def save(self, name: str) -> str:
-        return self.client.save_state(name).result().path
+    def save(self, name: str) -> tuple[str, str]:
+        """Training state (to resume) and sampler weights (to play)."""
+        state = self.client.save_state(name).result().path
+        return state, self.client.save_weights_for_sampler(name).result().path
 
 
 def sft_command(argv: Sequence[str] | None = None) -> int:
@@ -165,7 +167,8 @@ def sft_command(argv: Sequence[str] | None = None) -> int:
             metrics, samples = sft.evaluate(rows, args.eval_max_tokens)
             record(event="eval", when="after", split=name, **metrics)
             (args.out / f"samples-after-{name}.json").write_text(json.dumps(samples, indent=1))
-    record(event="saved", state_path=sft.save("final"))
+    state, sampler = sft.save("final")
+    record(event="saved", state_path=state, sampler_path=sampler)
     return 0
 
 

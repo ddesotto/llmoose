@@ -23,6 +23,7 @@ from llmoose.agents.prompt import (
     renderer_version_for_prompt,
 )
 from llmoose.agents.providers import OPENROUTER_BASE_URL, ChatCompletionProvider
+from llmoose.agents.tinker_provider import TINKER_PREFIX, TinkerProvider
 from llmoose.game.actions import ActionCodec
 from llmoose.game.engine import apply_action
 from llmoose.game.state import SEATS, Seat, new_game, team_for
@@ -623,8 +624,11 @@ def _build_provider(
     provider_order: str | None = None,
     expected_models: tuple[str, ...] = (),
     temperature: float | None = 0.0,
-) -> ChatCompletionProvider:
+) -> ChatCompletionProvider | TinkerProvider:
     """Resolve CLI configuration and credentials at the application boundary."""
+    if model.startswith(TINKER_PREFIX):
+        return TinkerProvider(model, max_tokens=args.max_tokens,
+                              temperature=0.0 if temperature is None else temperature)
     if key_env is None and base_url.rstrip("/") == OPENROUTER_BASE_URL:
         key_env = "OPENROUTER_API_KEY"
     api_key = os.environ.get(key_env, "") if key_env else ""
