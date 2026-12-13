@@ -24,9 +24,9 @@ Existing task IDs are retained for links from the learning guides.
       model-neutral prediction grading, and separate deal allocations. See
       [DEVELOPMENT_SUITE.md](DEVELOPMENT_SUITE.md).
 
-The benchmark runner currently handles one model pairing per invocation. A
-round-robin scheduler, combined leaderboard, Elo ratings, spending caps, and a
-live browser viewer are still to be built. Training dependencies do not establish
+`llmoose-queue` runs every pairing with local spending limits (TASK-12), and
+`llmoose-leaderboard` builds the combined results table (TASK-06). Elo ratings and
+a live browser viewer are still to be built. Training dependencies do not establish
 hardware readiness. The learning HTML workspace is not a live tournament viewer.
 
 ## Today: a small provisional leaderboard
@@ -85,16 +85,16 @@ pilot, resume any paused games, and confirm a final rerun sends no requests.
 
 ### TASK-06 — Build the results table
 
-- [ ] Aggregate all pair reports into JSON/CSV and a readable leaderboard. Show
+- [x] Aggregate all pair reports into JSON/CSV and a readable leaderboard. Show
       model identity, completed/planned games and mirrored pairs, win rate,
       uncertainty, invalids/failures, tokens, latency, and cost-reporting coverage.
-- [ ] Show a head-to-head matrix. Compute overall score as equal-weight mean win
+- [x] Show a head-to-head matrix. Compute overall score as equal-weight mean win
       rate against the same opponent set; display incomplete models as provisional
       or unranked rather than treating missing pairings as wins or losses.
-- [ ] Keep the existing complete-mirrored-pair gameplay score, but expose all
+- [x] Keep the existing complete-mirrored-pair gameplay score, but expose all
       excluded games and reasons next to it. Low completion can bias that score;
       do not present a reliable total order when coverage differs substantially.
-- [ ] Resample seed groups together across the tournament for aggregate uncertainty;
+- [x] Resample seed groups together across the tournament for aggregate uncertainty;
       preserve mirrors and repeated uses of the same seed. Tiny-sample intervals
       may be misleading, so show counts and label the pilot provisional.
 - [ ] Optional after the table works: add Elo with documented initial rating,
