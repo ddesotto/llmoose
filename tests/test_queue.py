@@ -108,3 +108,27 @@ def test_publication_requires_a_cost_cap(tmp_path, capsys):
     with pytest.raises(SystemExit):
         queue_command(["--track", "publication", "--root", str(tmp_path)])
     assert "--max-cost-usd" in capsys.readouterr().err
+
+
+def test_queue_refuses_to_start_when_the_catalog_preflight_fails(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-secret")
+    monkeypatch.setattr(
+        "llmoose.benchmark.queue.check_catalog", lambda manifest: ["x: alias now resolves to 'y'"]
+    )
+    with pytest.raises(SystemExit) as error:
+        queue_command(["--track", "smoke", "--root", str(tmp_path)])
+    assert error.value.code == 2
+    assert "alias now resolves" in capsys.readouterr().err
+    assert not any(tmp_path.iterdir())
+
+
+def test_unreachable_catalog_fails_closed(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-secret")
+
+    def offline(manifest):
+        raise OSError("offline")
+
+    monkeypatch.setattr("llmoose.benchmark.queue.check_catalog", offline)
+    with pytest.raises(SystemExit):
+        queue_command(["--track", "smoke", "--root", str(tmp_path)])
+    assert "Catalog preflight failed" in capsys.readouterr().err

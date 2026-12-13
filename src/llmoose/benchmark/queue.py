@@ -16,6 +16,7 @@ from llmoose.benchmark.budget import Limits, SpendingGuard
 from llmoose.benchmark.competition import (
     FROZEN_SHA256,
     TRACKS,
+    check_catalog,
     load_competition,
     plan,
     play_args,
@@ -209,6 +210,14 @@ def queue_command(argv: Sequence[str] | None = None) -> int:
     key_env = manifest["endpoint"]["api_key_env"]
     if not os.environ.get(key_env):
         parser.error(f"Set {key_env} before running the queue")
+    # Routing pins guarantee the provider; the catalog guards the alias behind each model ID.
+    try:
+        problems = check_catalog(manifest)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        parser.error(f"Catalog preflight failed ({exc}); refusing to run unverified models")
+    if problems:
+        parser.exit(2, "".join(f"catalog: {problem}\n" for problem in problems)
+                    + f"{parser.prog}: Catalog preflight found problems; queue not started.\n")
     stage = args.root / manifest["competition_id"] / args.track
     guard = SpendingGuard(stage / "ledger.jsonl", limits)
     try:
