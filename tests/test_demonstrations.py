@@ -34,3 +34,16 @@ def test_evaluation_deals_are_refused(tmp_path, monkeypatch):
     run = _play(tmp_path, monkeypatch, seed=1000)
     with pytest.raises(ValueError, match="not a training deal"):
         run_demonstrations(run)
+
+
+def test_sft_split_keeps_seeds_together_and_grades_strictly():
+    from llmoose.training.tinker_sft import grade, split_by_seed
+
+    records = [dict(id=str(i), seed=i % 3, legal_ids=[0, 1], chosen_id=1, prompt_version=5) for i in range(9)]
+    train, held = split_by_seed(records, {2})
+    assert {r["seed"] for r in train} == {0, 1} and {r["seed"] for r in held} == {2}
+    assert grade('{"action_id": 1}', records[0]) == dict(parsed=True, legal=True, agrees=True)
+    assert grade('{"action_id": 0}', records[0])["agrees"] is False
+    assert grade('{"action_id": 7}', records[0])["legal"] is False
+    assert grade("I pick 1", records[0])["parsed"] is False
+    assert grade(None, records[0])["parsed"] is False
