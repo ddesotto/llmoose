@@ -28,6 +28,33 @@ batch concurrency, and a held-out benchmark suite.
 It also does not claim that the current heuristic is strong Mus play. These are
 the next TASK-11/06/12 steps before a public model comparison.
 
+## Competition v1
+
+`competition_v1.json` freezes the first three-model competition; `llmoose-competition`
+prints it, `--plan smoke|publication` lists every game, and `--check-catalog` checks
+the pins against OpenRouter's public catalog (no key, no cost). Changing the file
+without publishing a new version is refused.
+
+- **Models (OpenRouter):** `thinkingmachines/inkling-2-small` (provider together),
+  `deepseek/deepseek-v4.1-flash-1017` (deepseek), `openai/gpt-6.1-terra` (openai).
+  Each request pins one provider with fallbacks off; a response from any other
+  dated snapshot or provider stops the game as a provider error.
+- **Settings:** federation ruleset, prompt v5, compatible parsing, unassisted,
+  4096 output tokens, 120 s timeout, 1000 steps, dealer NORTH (not rotated).
+  Temperature 0, except GPT-6.1 Terra, which rejects the parameter and runs at its
+  provider default. Reasoning is never requested; hidden reasoning is unobservable,
+  so equal token caps are not equal compute.
+- **Seeds:** smoke uses development seed 1000 at target 8 (6 games, never scored).
+  Publication uses test seeds 2000–2004 at target 40 (30 games). Training uses only
+  the train group (0–199).
+- **Failure policy:** `failure_policy` maps every runner failure kind to
+  `forfeit`, `exclude`, or `exclude_precedes_forfeit`. Invalid or truncated model
+  output forfeits the game; provider errors, identity mismatches, step limits,
+  interruptions and budget halts exclude it. A game with a substituted recovery
+  action is excluded even if it would be a forfeit.
+- **Not in the manifest:** spending limits (run-time settings, TASK-12) and the
+  source digest (recorded per suite; resume requires the same source).
+
 ## Game-AI design precedents
 
 - [CallMus](https://github.com/JuanMartinFajardo/muson_line) is a **two-player**

@@ -100,6 +100,16 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         args.llm_strict = intent["strict"]
         args.llm_response_mode = intent.get("llm_response_mode", "strict")
         args.reasoning = intent["include_reasoning"]
+        orders = intent.get("provider_orders", [None, None])
+        expected = intent.get("expected_models", [[], []])
+        temperatures = intent.get("temperatures", [args.temperature] * 2)
+        for team in (0, 1):
+            setattr(args, f"team_{team}_provider", orders[team])
+            setattr(args, f"team_{team}_expected_model", list(expected[team]) or None)
+            setattr(
+                args, f"team_{team}_no_temperature",
+                intent["teams"][team] == "llm" and temperatures[team] is None,
+            )
     teams = (args.team_0 or args.policy, args.team_1 or args.policy)
     try:
         _validate_options(args, teams)
@@ -111,12 +121,28 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
             (getattr(args, f"team_{team}_base_url") or args.base_url) if teams[team] == "llm" else None
             for team in (0, 1)
         )
+        orders = tuple(
+            getattr(args, f"team_{team}_provider") if teams[team] == "llm" else None
+            for team in (0, 1)
+        )
+        expected = tuple(
+            list(getattr(args, f"team_{team}_expected_model") or []) if teams[team] == "llm" else []
+            for team in (0, 1)
+        )
+        temperatures = tuple(
+            None if teams[team] != "llm" or getattr(args, f"team_{team}_no_temperature")
+            else args.temperature
+            for team in (0, 1)
+        )
         providers = {
             seat: _build_provider(
                 args,
                 model=models[team_for(seat)],
                 base_url=urls[team_for(seat)],
                 key_env=getattr(args, f"team_{team_for(seat)}_api_key_env") or args.api_key_env,
+                provider_order=orders[team_for(seat)],
+                expected_models=tuple(expected[team_for(seat)]),
+                temperature=temperatures[team_for(seat)],
             )
             for seat in SEATS if teams[team_for(seat)] == "llm"
         }
@@ -163,6 +189,9 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         "strict": args.llm_strict,
         "llm_response_mode": args.llm_response_mode,
         "include_reasoning": args.reasoning,
+        "provider_orders": list(orders),
+        "expected_models": [list(accepted) for accepted in expected],
+        "temperatures": list(temperatures),
     }
     if directory is not None and prefix is None:
         metadata["run_id"] = uuid4().hex
@@ -441,6 +470,20 @@ def _build_parser() -> argparse.ArgumentParser:
             f"--team-{team}-api-key-env",
             help=f"API key environment variable for team {team}",
         )
+        llm_options.add_argument(
+            f"--team-{team}-provider",
+            help=f"Pin team {team} to one OpenRouter provider slug; no fallbacks",
+        )
+        llm_options.add_argument(
+            f"--team-{team}-expected-model",
+            action="append",
+            help=f"Accepted returned model ID for team {team} (repeatable); others stop the match",
+        )
+        llm_options.add_argument(
+            f"--team-{team}-no-temperature",
+            action="store_true",
+            help=f"Omit temperature for team {team} (models that reject it)",
+        )
     llm_options.add_argument(
         "--prompt-version",
         type=int,
@@ -496,8 +539,8 @@ def _validate_options(args: argparse.Namespace, teams: tuple[str, str]) -> None:
     for team, kind in enumerate(teams):
         if kind != "llm" and any(
             getattr(args, f"team_{team}_{setting}") is not None
-            for setting in ("model", "base_url", "api_key_env")
-        ):
+            for setting in ("model", "base_url", "api_key_env", "provider", "expected_model")
+        ) or (kind != "llm" and getattr(args, f"team_{team}_no_temperature")):
             raise ValueError(f"Team {team} model settings require --team-{team} llm")
     if "llm" in teams:
         for team, kind in enumerate(teams):
@@ -523,6 +566,9 @@ def _build_provider(
     model: str,
     base_url: str,
     key_env: str | None,
+    provider_order: str | None = None,
+    expected_models: tuple[str, ...] = (),
+    temperature: float | None = 0.0,
 ) -> ChatCompletionProvider:
     """Resolve CLI configuration and credentials at the application boundary."""
     if key_env is None and base_url.rstrip("/") == OPENROUTER_BASE_URL:
@@ -536,8 +582,10 @@ def _build_provider(
         base_url=base_url,
         timeout=args.timeout,
         max_tokens=args.max_tokens,
-        temperature=args.temperature,
+        temperature=temperature,
         include_reasoning=args.reasoning,
+        provider_order=provider_order,
+        expected_models=expected_models,
     )
 
 

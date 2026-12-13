@@ -224,6 +224,7 @@ class StructuredLLMPolicy:
                 "reasoning": completion.reasoning,
                 "reasoning_details": list(completion.reasoning_details),
                 "model": completion.model,
+                "provider": completion.provider,
                 "provider_request_id": completion.request_id,
                 "finish_reason": completion.finish_reason,
                 "usage": dict(completion.usage),
