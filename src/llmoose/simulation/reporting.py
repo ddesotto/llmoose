@@ -125,6 +125,7 @@ class DecisionReporter:
         self.by_team: dict[int, LLMMetrics] = {}
         self.models: set[str] = set()
         self.on_journal = None
+        self.on_new_record = None
         self.append = append
 
     def __enter__(self) -> DecisionReporter:
@@ -142,6 +143,8 @@ class DecisionReporter:
         if self.on_journal is not None:
             self.on_journal(record)
         self.restore(record)
+        if self.on_new_record is not None:
+            self.on_new_record(record)
         if self._handle is not None:
             self._handle.write(
                 json.dumps(

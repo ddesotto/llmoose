@@ -58,7 +58,7 @@ def _needs_recovery(pending: Sequence[dict]) -> bool:
     )
 
 
-def play_command(argv: Optional[Sequence[str]] = None) -> int:
+def play_command(argv: Optional[Sequence[str]] = None, *, guard=None) -> int:
     """Wire the experiment together; policies choose moves and the engine runs Mus."""
     load_dotenv(Path.cwd() / ".env", override=False)
     parser = _build_parser()
@@ -78,13 +78,15 @@ def play_command(argv: Optional[Sequence[str]] = None) -> int:
             parser.error(f"--resume-run uses the original run settings; omit {unexpected[0]}")
         try:
             with resume_lock(Path(args.resume_run)):
-                return _play_with_options(parser, args)
+                return _play_with_options(parser, args, guard)
         except (OSError, ValueError) as exc:
             parser.error(f"Cannot resume run: {exc}")
-    return _play_with_options(parser, args)
+    return _play_with_options(parser, args, guard)
 
 
-def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+def _play_with_options(
+    parser: argparse.ArgumentParser, args: argparse.Namespace, guard=None
+) -> int:
     prefix = None
     if args.resume_run:
         if args.run_dir or args.trace or args.llm_log:
@@ -238,6 +240,11 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         prompt_version=args.prompt_version,
         response_mode=args.llm_response_mode,
     )
+    if guard is not None:
+        reporter.on_new_record = guard.record
+        for policy in policies.values():
+            if isinstance(policy, StructuredLLMPolicy):
+                policy.before_request = guard.check
     if prefix is not None:
         pending_rows = [
             row for row in prefix.records

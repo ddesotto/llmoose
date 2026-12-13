@@ -146,6 +146,7 @@ class StructuredLLMPolicy:
     fallback_on_invalid: bool = True
     on_record: DecisionLogger | None = None
     on_attempt_start: AttemptStartLogger | None = None
+    before_request: Callable[[], None] | None = None
     prompt_version: int = PROMPT_VERSION
     response_mode: str = "strict"
     telemetry: PolicyTelemetry = field(default_factory=PolicyTelemetry, init=False)
@@ -194,6 +195,8 @@ class StructuredLLMPolicy:
         transport_options = {"response_format": response_format} if response_format else {}
         finish_reason = None
         for attempt in range(self.max_retries + 1):
+            if self.before_request is not None:
+                self.before_request()
             self.telemetry.requests += 1
             if self.on_attempt_start is not None:
                 request_body = (
