@@ -13,7 +13,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
-from llmoose.benchmark.competition import FROZEN_SHA256, TRACKS, load_competition, plan
+from llmoose.benchmark.competition import (
+    COMPETITIONS,
+    DEFAULT_COMPETITION,
+    TRACKS,
+    load_competition,
+    load_competition_by_sha256,
+    plan,
+)
 from llmoose.benchmark.contract import fingerprint, load_data
 from llmoose.benchmark.queue import QUEUE_SCHEMA, QUEUE_SCHEMA_VERSION, pair_manifest
 from llmoose.benchmark.runner import (
@@ -93,10 +100,9 @@ def collect(stage: Path) -> dict[str, Any]:
         queue.get("schema") == QUEUE_SCHEMA and queue.get("schema_version") == QUEUE_SCHEMA_VERSION,
         "Unsupported queue schema",
     )
-    manifest = load_competition()
+    manifest = load_competition_by_sha256(queue["competition_sha256"])
     _require(
-        queue["competition_id"] == manifest["competition_id"]
-        and queue["competition_sha256"] == FROZEN_SHA256,
+        queue["competition_id"] == manifest["competition_id"],
         "Queue was run under a different competition manifest",
     )
     track = queue["track"]
@@ -527,7 +533,7 @@ def build(stage: Path, *, min_pairs: int = 1, min_coverage: float = 0.8) -> dict
         "schema_version": SCHEMA_VERSION,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "competition": {
-            "id": manifest["competition_id"], "sha256": FROZEN_SHA256, "track": track,
+            "id": manifest["competition_id"], "sha256": queue["competition_sha256"], "track": track,
             "scored": scored_track, "failure_policy": manifest["failure_policy"],
         },
         "queue": {
@@ -555,7 +561,10 @@ def build(stage: Path, *, min_pairs: int = 1, min_coverage: float = 0.8) -> dict
             "ledger": _ledger(data["ledger"]),
         },
         "games": [{k: v for k, v in g.items() if k not in ("llm", "resolved_models")} for g in games],
-        "benchmark_comparison": benchmark_comparison(models, manifest),
+        "benchmark_comparison": (
+            benchmark_comparison(models, manifest)
+            if load_data(INDEX_FILE)["competition_id"] == manifest["competition_id"] else None
+        ),
     }
 
 
@@ -633,33 +642,34 @@ def render_markdown(board: dict[str, Any]) -> str:
         for d in board["differences"]:
             out.append(f"| {d['model']} | {d['other']} | {d['difference']:+.2f} | {_interval_text(d['ci'], d['note'])} |")
     comparison = board["benchmark_comparison"]
-    out += ["", "## Comparison with general benchmarks (descriptive)", ""]
-    out.append(
-        f"{comparison['source']} {comparison['index_version']}, retrieved {comparison['retrieved_on']} "
-        f"(snapshot `{comparison['snapshot_sha256'][:12]}`). Index values are a frozen baseline at each model's "
-        "default reasoning effort; a model whose competition setting differs is flagged. This is context only; "
-        "it is not part of the Mus score or ranks."
-    )
-    out += ["", "| Model | Mus score | Mus order | Index | Index effort | Index order | Cost per game USD | Notes |",
-            "|---|---|---|---|---|---|---|---|"]
-    by_model = {r["model"]: r for r in comparison["rows"]}
-    for m in order:
-        r = by_model[m]
-        headline = (
-            f"; headline {r['index_headline']} at {r['index_headline_effort']}"
-            if r["index_headline"] is not None and r["index_headline"] != r["index_value"] else ""
-        )
-        cost = _usd(r["cost_per_game"])
-        if r["cost_per_game"] is not None and r["cost_coverage"] is not None and r["cost_coverage"] < 1:
-            cost += f" ({r['cost_coverage']:.0%} of requests reported cost)"
+    if comparison:
+        out += ["", "## Comparison with general benchmarks (descriptive)", ""]
         out.append(
-            f"| {m} | {_fmt(r['mus_score'])} | {r['mus_order'] or '—'} | "
-            f"{'unknown' if r['index_value'] is None else r['index_value']} | {(r['index_effort'] or '—') + headline} | "
-            f"{r['index_order'] or '—'} | {cost} | {'; '.join(r['flags']) or ''} |"
+            f"{comparison['source']} {comparison['index_version']}, retrieved {comparison['retrieved_on']} "
+            f"(snapshot `{comparison['snapshot_sha256'][:12]}`). Index values are a frozen baseline at each model's "
+            "default reasoning effort; a model whose competition setting differs is flagged. This is context only; "
+            "it is not part of the Mus score or ranks."
         )
-    out += ["", "Mus order is by point estimate and ignores uncertainty; see the ranks above. Spearman correlation: "
-            + (f"{comparison['spearman']:+.2f} over {comparison['spearman_n']} models."
-               if comparison["spearman"] is not None else f"{comparison['spearman_note']}.")]
+        out += ["", "| Model | Mus score | Mus order | Index | Index effort | Index order | Cost per game USD | Notes |",
+                "|---|---|---|---|---|---|---|---|"]
+        by_model = {r["model"]: r for r in comparison["rows"]}
+        for m in order:
+            r = by_model[m]
+            headline = (
+                f"; headline {r['index_headline']} at {r['index_headline_effort']}"
+                if r["index_headline"] is not None and r["index_headline"] != r["index_value"] else ""
+            )
+            cost = _usd(r["cost_per_game"])
+            if r["cost_per_game"] is not None and r["cost_coverage"] is not None and r["cost_coverage"] < 1:
+                cost += f" ({r['cost_coverage']:.0%} of requests reported cost)"
+            out.append(
+                f"| {m} | {_fmt(r['mus_score'])} | {r['mus_order'] or '—'} | "
+                f"{'unknown' if r['index_value'] is None else r['index_value']} | {(r['index_effort'] or '—') + headline} | "
+                f"{r['index_order'] or '—'} | {cost} | {'; '.join(r['flags']) or ''} |"
+            )
+        out += ["", "Mus order is by point estimate and ignores uncertainty; see the ranks above. Spearman correlation: "
+                + (f"{comparison['spearman']:+.2f} over {comparison['spearman_n']} models."
+                   if comparison["spearman"] is not None else f"{comparison['spearman_note']}.")]
     out += ["", "## Spend and telemetry (every game played, scored or not)", ""]
     out += ["| Model | Requests | Prompt tokens | Completion tokens | Reasoning tokens | Cost USD | "
             "Cost reported by | Mean request s |", "|---|---|---|---|---|---|---|---|"]
@@ -715,7 +725,9 @@ def write_outputs(board: dict[str, Any], output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     atomic_json(output / "leaderboard.json", board)
     models = board["models"]
-    index = {r["model"]: r for r in board["benchmark_comparison"]["rows"]}
+    empty = dict.fromkeys(("index_value", "index_effort", "index_order", "mus_order", "cost_per_game"))
+    rows = (board["benchmark_comparison"] or {"rows": []})["rows"]
+    index = {m: empty for m in board["order"]} | {r["model"]: r for r in rows}
     model_rows = []
     for m in board["order"]:
         r, t = models[m], models[m]["telemetry"]
@@ -758,6 +770,7 @@ def write_outputs(board: dict[str, Any], output: Path) -> None:
 
 def leaderboard_command(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the results table for one competition track")
+    parser.add_argument("--competition", choices=sorted(COMPETITIONS), default=DEFAULT_COMPETITION)
     parser.add_argument("--track", required=True, choices=TRACKS)
     parser.add_argument("--root", type=Path, default=Path("runs/competitions"))
     parser.add_argument("--output", type=Path, help="Default: <root>/<competition>/<track>/leaderboard")
@@ -767,7 +780,7 @@ def leaderboard_command(argv: Sequence[str] | None = None) -> int:
     if args.min_pairs < 1 or not 0 < args.min_coverage <= 1:
         parser.error("--min-pairs must be >= 1 and --min-coverage in (0, 1]")
     try:
-        stage = args.root / load_competition()["competition_id"] / args.track
+        stage = args.root / load_competition(args.competition)["competition_id"] / args.track
         board = build(stage, min_pairs=args.min_pairs, min_coverage=args.min_coverage)
         output = args.output or stage / "leaderboard"
         write_outputs(board, output)

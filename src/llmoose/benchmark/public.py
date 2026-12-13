@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
-from llmoose.benchmark.competition import load_competition
+from llmoose.benchmark.competition import load_competition_by_sha256
 from llmoose.game.engine import apply_action
 from llmoose.game.state import new_game
 from llmoose.simulation.frames import frame, transition_frames
@@ -108,7 +108,7 @@ def export_track(track_dir: Path, out_dir: Path, *, source_tag: Optional[str] = 
     """Validate every scored game of a track and write its public view to out_dir."""
     queue = json.loads((track_dir / "queue.json").read_text(encoding="utf-8"))
     board = json.loads((track_dir / "leaderboard" / "leaderboard.json").read_text(encoding="utf-8"))
-    competition = load_competition()
+    competition = load_competition_by_sha256(queue["competition_sha256"])
     if board["competition"]["sha256"] != queue["competition_sha256"]:
         raise ValueError("Leaderboard and queue name different competitions")
     track = competition["tracks"][queue["track"]]
