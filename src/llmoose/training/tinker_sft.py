@@ -1,9 +1,15 @@
 """LoRA supervised fine-tuning on Tinker from llmoose-demos records.
 
-Trains only the assistant answer ({"action_id": N}) with the base model's own chat
-renderer, then samples the trained weights and grades the answers with the
-benchmark's parser: parsed, legal, and agreeing with the teacher. Deal groups stay
-together: held-out seeds never contribute training examples.
+Trains only the assistant answer with the base model's own chat renderer, then
+samples the trained weights and grades the answers with the benchmark's parser:
+parsed, legal, and agreeing with the teacher. Deal groups stay together: held-out
+seeds never contribute training examples.
+
+The default target names the chosen menu entry before the JSON ("bet to 4 total" then
+{"action_id": 29}), so the first tokens decide the action kind instead of splitting
+it across one ID per bet size; compatible response mode accepts that prefix.
+--balance oversamples rare action kinds within each decision, which greedy decoding
+otherwise never picks.
 
 Needs the optional `tinker` extra and TINKER_API_KEY.
 """
@@ -11,8 +17,11 @@ Needs the optional `tinker` extra and TINKER_API_KEY.
 from __future__ import annotations
 
 import argparse
+import collections
 import json
+import math
 import random
+import re
 import time
 from pathlib import Path
 from typing import Any, Sequence
@@ -35,34 +44,91 @@ def split_by_seed(records: Sequence[dict], holdout_seeds: set[int]) -> tuple[lis
     return train, held
 
 
-def conversation(record: dict) -> list[dict[str, str]]:
-    return [*record["messages"], {"role": "assistant", "content": record["target"]}]
+def menu_label(record: dict, action_id: int) -> str:
+    """The menu meaning of an action ID, up to the dash ("bet to 4 total")."""
+    user = next(m["content"] for m in record["messages"] if m["role"] == "user")
+    menu = user[user.rfind("Legal actions (ID: meaning):"):]
+    match = re.search(rf"^\s*{action_id}: (.+?)(?: — |$)", menu, re.MULTILINE)
+    if not match:
+        raise ValueError(f"{record['id']}: action {action_id} is not in the menu")
+    return match[1].strip()
 
 
-def grade(text: str | None, record: dict) -> dict[str, bool]:
-    """Benchmark-strict grading of one sampled answer."""
+def action_kind(label: str) -> str:
+    """The action family of a menu label: bet, raise, pass, fold, discard, no mus, ..."""
+    return "no mus" if label.startswith("no mus") else label.split()[0]
+
+
+def chosen_kind(record: dict, action_id: int | None) -> str:
+    return "none" if action_id is None else action_kind(menu_label(record, action_id))
+
+
+def answer(record: dict, labelled: bool) -> str:
+    return f"{menu_label(record, record['chosen_id'])}\n{record['target']}" if labelled else record["target"]
+
+
+def conversation(record: dict, labelled: bool = True) -> list[dict[str, str]]:
+    return [*record["messages"], {"role": "assistant", "content": answer(record, labelled)}]
+
+
+def decision(record: dict) -> str:
+    """The kind of decision: mus vote, discard, facing a bet, or opening."""
+    kinds = {action_kind(menu_label(record, i)) for i in record["legal_ids"]}
+    if "mus" in kinds or "no mus" in kinds:
+        return "mus vote"
+    if "discard" in kinds:
+        return "discard"
+    return "facing" if kinds & {"call", "fold"} else "opening"
+
+
+def balanced(records: Sequence[dict], cap: float, rng: random.Random) -> list[dict]:
+    """Oversample each action kind towards the commonest one of its decision, at most cap times."""
+    groups: dict[tuple[str, str], list[dict]] = collections.defaultdict(list)
+    for r in records:
+        groups[decision(r), action_kind(menu_label(r, r["chosen_id"]))].append(r)
+    top = collections.Counter()
+    for (d, _), g in groups.items():
+        top[d] = max(top[d], len(g))
+    out = [r for (d, _), g in groups.items() for r in g * max(1, min(math.floor(cap), top[d] // len(g)))]
+    rng.shuffle(out)
+    return out
+
+
+def grade(text: str | None, record: dict) -> dict[str, Any]:
+    """Grading of one sampled answer with the benchmark's compatible parser."""
     try:
-        chosen, _ = parse_response(text or "", tuple(record["legal_ids"]), prompt_version=record["prompt_version"])
+        chosen, _ = parse_response(text or "", tuple(record["legal_ids"]),
+                                   prompt_version=record["prompt_version"], response_mode="compatible")
     except ValueError:
-        return dict(parsed=False, legal=False, agrees=False)
-    return dict(parsed=True, legal=True, agrees=chosen == record["chosen_id"])
+        return dict(parsed=False, legal=False, agrees=False, chosen=None)
+    return dict(parsed=True, legal=True, agrees=chosen == record["chosen_id"], chosen=chosen)
 
 
-def summarize(grades: Sequence[dict[str, bool]]) -> dict[str, float]:
+def summarize(grades: Sequence[dict[str, Any]], records: Sequence[dict]) -> dict[str, Any]:
+    """Rates, plus teacher-vs-student action kinds: a collapsed policy shows here."""
     n = len(grades)
-    return {k: (sum(g[k] for g in grades) / n if n else 0.0) for k in ("parsed", "legal", "agrees")} | {"n": n}
+    teacher = [chosen_kind(r, r["chosen_id"]) for r in records]
+    agree: dict[str, list[int]] = {}
+    for kind, g in zip(teacher, grades):
+        agree.setdefault(kind, [0, 0])[0] += g["agrees"]
+        agree[kind][1] += 1
+    return {k: (sum(g[k] for g in grades) / n if n else 0.0) for k in ("parsed", "legal", "agrees")} | {
+        "n": n, "agrees_by_kind": {k: f"{a}/{t}" for k, (a, t) in sorted(agree.items())},
+        "student_kinds": dict(collections.Counter(chosen_kind(r, g["chosen"]) for r, g in zip(records, grades)).most_common()),
+    }
 
 
 class TinkerSFT:
     """A LoRA training client plus the renderer that matches its base model."""
 
-    def __init__(self, base_model: str, rank: int):
+    def __init__(self, base_model: str, rank: int, labelled: bool = True):
         import tinker
         from tinker_cookbook import model_info, renderers
         from tinker_cookbook.tokenizer_utils import get_tokenizer
 
         bare = base_model.split(":", 1)[0]
         self.tinker = tinker
+        self.labelled = labelled
         self.renderers = renderers
         self.tokenizer = get_tokenizer(bare)
         self.renderer = renderers.get_renderer(model_info.get_recommended_renderer_name(bare), self.tokenizer)
@@ -73,7 +139,7 @@ class TinkerSFT:
 
         return [
             d for r in records
-            for d in conversation_to_datums(conversation(r), self.renderer, None,
+            for d in conversation_to_datums(conversation(r, self.labelled), self.renderer, None,
                                             self.renderers.TrainOnWhat.LAST_ASSISTANT_MESSAGE)
         ]
 
@@ -105,7 +171,7 @@ class TinkerSFT:
             g = grade(text, r)
             grades.append(g)
             samples.append(dict(id=r["id"], answer=text, tokens=len(tokens), **g))
-        return summarize(grades), samples
+        return summarize(grades, records), samples
 
     def save(self, name: str) -> tuple[str, str]:
         """Training state (to resume) and sampler weights (to play)."""
@@ -126,6 +192,10 @@ def sft_command(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--rank", type=int, default=32)
     parser.add_argument("--eval-examples", type=int, default=32)
     parser.add_argument("--eval-max-tokens", type=int, default=4096)
+    parser.add_argument("--bare-target", action="store_true",
+                        help='Train on {"action_id": N} alone, without the menu label first')
+    parser.add_argument("--balance", type=float, default=0.0, metavar="CAP",
+                        help="Oversample rare action kinds up to CAP times (0: off)")
     args = parser.parse_args(argv)
     load_dotenv(Path.cwd() / ".env", override=False)
 
@@ -139,6 +209,8 @@ def sft_command(argv: Sequence[str] | None = None) -> int:
     if not train:
         parser.error("no training records after the holdout split")
     train_eval, held_eval = train[: args.eval_examples], held[: args.eval_examples]
+    if args.balance:
+        train = balanced(train, args.balance, rng)
 
     args.out.mkdir(parents=True, exist_ok=True)
     log = (args.out / "metrics.jsonl").open("a", encoding="utf-8")
@@ -149,9 +221,10 @@ def sft_command(argv: Sequence[str] | None = None) -> int:
         log.flush()
         print(json.dumps(row))
 
-    sft = TinkerSFT(args.base_model, args.rank)
+    sft = TinkerSFT(args.base_model, args.rank, labelled=not args.bare_target)
     record(event="start", base_model=args.base_model, train=len(train), held=len(held),
-           holdout_seeds=sorted(holdout), **{k: getattr(args, k) for k in ("steps", "batch_size", "learning_rate", "rank")})
+           holdout_seeds=sorted(holdout), **{k: getattr(args, k) for k in
+                                             ("steps", "batch_size", "learning_rate", "rank", "bare_target", "balance")})
     for name, rows in (("train", train_eval), ("held", held_eval)):
         if rows:
             metrics, samples = sft.evaluate(rows, args.eval_max_tokens)
