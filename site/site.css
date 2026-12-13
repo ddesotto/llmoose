@@ -240,6 +240,17 @@ code { font: inherit; color: var(--text); }
 .results-head { display: flex; align-items: center; gap: var(--s-5); margin: var(--s-3) 0 var(--s-4); flex-wrap: wrap; }
 .results-head .stat { min-width: 200px; }
 td .watch { color: var(--gold); }
+.banner { display: inline-block; margin: var(--s-3) 0 0; padding: var(--s-1) var(--s-3); border-radius: var(--r-s); background: var(--act); color: var(--gold-ink); font-size: var(--t-s); }
+main h2 { font-size: var(--t-l); font-weight: 400; margin: var(--s-5) 0 var(--s-3); }
+main h3 { font-size: var(--t-m); font-weight: 400; margin: var(--s-4) 0 var(--s-2); }
+.small, td small { font-size: var(--t-s); }
+p.small { margin-top: var(--s-2); }
+.matrix th:first-child { text-align: left; }
+.prose { font-size: var(--t-s); line-height: 1.5; color: var(--text-dim); }
+.prose ul { margin: var(--s-2) 0 0; padding-left: 1.2em; display: grid; gap: var(--s-1); max-width: 90ch; }
+.prose a { color: var(--gold); }
+.prose code { font-family: inherit; color: var(--text); }
+.quote.forced { border-color: var(--surface-deep); }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {

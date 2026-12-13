@@ -1,0 +1,814 @@
+{
+ "schema": "llmoose.public-results",
+ "version": 1,
+ "banners": [
+  "PROVISIONAL / PILOT \u2014 small samples; not a definitive model ranking"
+ ],
+ "generated_at": "2026-12-13T15:25:29.698614+00:00",
+ "competition": {
+  "id": "moosebench-competition-v1",
+  "sha256": "6f410e4ccb58a213804194ea37f46de30f38ecd08de34ff9f335d54887569374",
+  "track": "publication",
+  "purpose": "Provisional leaderboard pilot.",
+  "measures": "Partnership strength under the supplied rules and legal action menu. It does not independently measure internalized rule knowledge.",
+  "format": {
+   "partnership": "One model controls both seats of its team through separate private observations and separate provider instances; no shared partner memory.",
+   "pairings": "Every unordered model pair plays once per seed in both team assignments.",
+   "initial_dealer": "NORTH",
+   "dealer_rotation": "Not applied in v1; the fixed dealer convention is disclosed and may rotate in a later version."
+  },
+  "settings": {
+   "ruleset": "mus_8r8a_federation_no_senas_v2",
+   "prompt_version": 5,
+   "llm_response_mode": "compatible",
+   "unassisted": true,
+   "include_reasoning": false,
+   "max_tokens": 16384,
+   "timeout_seconds": 300.0,
+   "compute_note": "Every model gets the same declared reasoning budget (8000 tokens) inside max_tokens 16384; equal budgets are not equal compute. Without a budget, Inkling and MiniMax sometimes deliberated or looped until the output cap and forfeited (smoke runs at 4096 and 16384). In a 20-request probe with vendor temperature and the budget, reasoning per legal answer was 38-2034 tokens (Inkling), 23-217 (MiniMax) and 20-23 (GPT-6.1 Terra), with no truncations.",
+   "reasoning_max_tokens": 8000,
+   "sampling_policy": "Each model uses its vendor-recommended temperature, recorded with its source; it is omitted where the API rejects it."
+  },
+  "target_score": 40,
+  "seeds": [
+   2000,
+   2001,
+   2002,
+   2003,
+   2004
+  ],
+  "failure_policy": {
+   "invalid_output": "forfeit",
+   "truncated": "forfeit",
+   "provider_error": "exclude",
+   "model_mismatch": "exclude",
+   "step_limit": "exclude",
+   "interrupted": "exclude",
+   "outcome_unknown": "exclude",
+   "budget_halt": "exclude",
+   "not_started": "exclude",
+   "other": "exclude",
+   "assisted_actions": "exclude_precedes_forfeit"
+  }
+ },
+ "source": {
+  "commit": "5070ef76ab6f90b774333e5bbef95f989ef86314",
+  "source_sha256": "c9e3c69499bcd1d73e4f9eff841cf9ac1a70ee4acbb641f6b1b2c0f8970eae40",
+  "tag": "bench-pilot-v1"
+ },
+ "models": [
+  {
+   "name": "gpt-6.1-terra",
+   "model": "openai/gpt-6.1-terra",
+   "provider": "openai",
+   "temperature": null,
+   "temperature_note": "unsupported by the model; omitted, provider default applies",
+   "returned_models": [
+    "openai/gpt-6.1-terra"
+   ],
+   "status": "ranked",
+   "rank": [
+    1,
+    2
+   ],
+   "score": 0.75,
+   "score_95ci": [
+    0.55,
+    0.95
+   ],
+   "natural_win_rate": 0.75,
+   "forfeit_rate": 0.0,
+   "provisional_reasons": [],
+   "games": {
+    "scored": 20,
+    "planned": 20,
+    "excluded": 0,
+    "not_run": 0
+   },
+   "requests": 582,
+   "invalid_outputs": 0,
+   "provider_errors": 0,
+   "fallbacks": 0,
+   "mean_request_seconds": 4.62,
+   "tokens": {
+    "prompt": 2326581,
+    "completion": 85738,
+    "reasoning": 78554
+   },
+   "cost_usd": 2.4648,
+   "cost_coverage": 1.0
+  },
+  {
+   "name": "inkling-2-small",
+   "model": "thinkingmachines/inkling-2-small",
+   "provider": "together",
+   "temperature": 1.0,
+   "temperature_note": "vendor-recommended 1.0 (Thinking Machines launch evaluations and Unsloth Inkling guide); temperature is model-specific, not a global setting",
+   "returned_models": [
+    "thinkingmachines/inkling-2-small"
+   ],
+   "status": "ranked",
+   "rank": [
+    1,
+    2
+   ],
+   "score": 0.5,
+   "score_95ci": [
+    0.35,
+    0.65
+   ],
+   "natural_win_rate": 0.5,
+   "forfeit_rate": 0.0,
+   "provisional_reasons": [],
+   "games": {
+    "scored": 20,
+    "planned": 20,
+    "excluded": 0,
+    "not_run": 0
+   },
+   "requests": 580,
+   "invalid_outputs": 0,
+   "provider_errors": 0,
+   "fallbacks": 0,
+   "mean_request_seconds": 2.7,
+   "tokens": {
+    "prompt": 2545092,
+    "completion": 302525,
+    "reasoning": 291401
+   },
+   "cost_usd": 1.0605,
+   "cost_coverage": 1.0
+  },
+  {
+   "name": "minimax-m3.1-flash",
+   "model": "minimax/minimax-m3.1-flash",
+   "provider": "together",
+   "temperature": 1.0,
+   "temperature_note": "vendor-recommended 1.0 with top_p 0.95 (MiniMax model card via vLLM recipe and model profiles); only temperature is sent",
+   "returned_models": [
+    "minimax/minimax-m3.1-flash"
+   ],
+   "status": "ranked",
+   "rank": [
+    3,
+    3
+   ],
+   "score": 0.25,
+   "score_95ci": [
+    0.09999999999999999,
+    0.4
+   ],
+   "natural_win_rate": 0.25,
+   "forfeit_rate": 0.0,
+   "provisional_reasons": [],
+   "games": {
+    "scored": 20,
+    "planned": 20,
+    "excluded": 0,
+    "not_run": 0
+   },
+   "requests": 457,
+   "invalid_outputs": 0,
+   "provider_errors": 0,
+   "fallbacks": 0,
+   "mean_request_seconds": 1.89,
+   "tokens": {
+    "prompt": 1781569,
+    "completion": 103431,
+    "reasoning": 98868
+   },
+   "cost_usd": 0.2378,
+   "cost_coverage": 1.0
+  }
+ ],
+ "matrix": [
+  {
+   "model": "gpt-6.1-terra",
+   "opponent": "inkling-2-small",
+   "win_rate": 0.7,
+   "win_rate_95ci": [
+    0.5,
+    0.9
+   ],
+   "complete_pairs": 5,
+   "planned_pairs": 5,
+   "mean_stone_margin": 8.9
+  },
+  {
+   "model": "gpt-6.1-terra",
+   "opponent": "minimax-m3.1-flash",
+   "win_rate": 0.8,
+   "win_rate_95ci": [
+    0.6,
+    1.0
+   ],
+   "complete_pairs": 5,
+   "planned_pairs": 5,
+   "mean_stone_margin": 10.6
+  },
+  {
+   "model": "inkling-2-small",
+   "opponent": "minimax-m3.1-flash",
+   "win_rate": 0.7,
+   "win_rate_95ci": [
+    0.5,
+    0.9
+   ],
+   "complete_pairs": 5,
+   "planned_pairs": 5,
+   "mean_stone_margin": 16.4
+  },
+  {
+   "model": "inkling-2-small",
+   "opponent": "gpt-6.1-terra",
+   "win_rate": 0.3,
+   "win_rate_95ci": [
+    0.1,
+    0.5
+   ],
+   "complete_pairs": 5,
+   "planned_pairs": 5,
+   "mean_stone_margin": -8.9
+  },
+  {
+   "model": "minimax-m3.1-flash",
+   "opponent": "inkling-2-small",
+   "win_rate": 0.30000000000000004,
+   "win_rate_95ci": [
+    0.09999999999999998,
+    0.5
+   ],
+   "complete_pairs": 5,
+   "planned_pairs": 5,
+   "mean_stone_margin": -16.4
+  },
+  {
+   "model": "minimax-m3.1-flash",
+   "opponent": "gpt-6.1-terra",
+   "win_rate": 0.2,
+   "win_rate_95ci": [
+    0.0,
+    0.4
+   ],
+   "complete_pairs": 5,
+   "planned_pairs": 5,
+   "mean_stone_margin": -10.6
+  }
+ ],
+ "differences": [
+  {
+   "model": "gpt-6.1-terra",
+   "other": "inkling-2-small",
+   "difference": 0.25,
+   "ci": [
+    -0.050000000000000044,
+    0.55
+   ]
+  },
+  {
+   "model": "gpt-6.1-terra",
+   "other": "minimax-m3.1-flash",
+   "difference": 0.5,
+   "ci": [
+    0.19999999999999996,
+    0.8
+   ]
+  },
+  {
+   "model": "inkling-2-small",
+   "other": "minimax-m3.1-flash",
+   "difference": 0.25,
+   "ci": [
+    0.04999999999999999,
+    0.45
+   ]
+  }
+ ],
+ "spend": {
+  "completion_tokens": 491694,
+  "prompt_tokens": 6653242,
+  "reported_cost_usd": 3.763111,
+  "requests": 1619,
+  "requests_without_cost": 0
+ },
+ "limitations": [
+  "Pilot: 5 seeds per pairing (10 games, both seatings). Intervals are wide and the order of close models can change with more games.",
+  "Measures partnership strength under the supplied rules and legal-action menu, not internalized rule knowledge or expert Mus play.",
+  "Each model uses its vendor temperature and the same declared 8000-token reasoning budget; equal budgets are not equal compute.",
+  "The initial dealer is fixed at North and is not rotated in v1.",
+  "No se\u00f1as: partners cannot signal, and each seat sees only its own cards.",
+  "Reasoning text is what the provider returned: raw for some models, a provider summary for others, absent for some requests."
+ ],
+ "games": [
+  {
+   "id": "2000-inkling-2-small-vs-gpt-6.1-terra",
+   "seed": 2000,
+   "names": [
+    "inkling-2-small",
+    "gpt-6.1-terra"
+   ],
+   "winner": 1,
+   "scores": [
+    0,
+    40
+   ],
+   "actions": 29,
+   "model_decisions": 21,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2000-gpt-6.1-terra-vs-inkling-2-small",
+   "seed": 2000,
+   "names": [
+    "gpt-6.1-terra",
+    "inkling-2-small"
+   ],
+   "winner": 0,
+   "scores": [
+    42,
+    21
+   ],
+   "actions": 123,
+   "model_decisions": 67,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2001-inkling-2-small-vs-gpt-6.1-terra",
+   "seed": 2001,
+   "names": [
+    "inkling-2-small",
+    "gpt-6.1-terra"
+   ],
+   "winner": 0,
+   "scores": [
+    46,
+    25
+   ],
+   "actions": 116,
+   "model_decisions": 68,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2001-gpt-6.1-terra-vs-inkling-2-small",
+   "seed": 2001,
+   "names": [
+    "gpt-6.1-terra",
+    "inkling-2-small"
+   ],
+   "winner": 0,
+   "scores": [
+    40,
+    12
+   ],
+   "actions": 112,
+   "model_decisions": 64,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2002-inkling-2-small-vs-gpt-6.1-terra",
+   "seed": 2002,
+   "names": [
+    "inkling-2-small",
+    "gpt-6.1-terra"
+   ],
+   "winner": 1,
+   "scores": [
+    25,
+    41
+   ],
+   "actions": 102,
+   "model_decisions": 62,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2002-gpt-6.1-terra-vs-inkling-2-small",
+   "seed": 2002,
+   "names": [
+    "gpt-6.1-terra",
+    "inkling-2-small"
+   ],
+   "winner": 1,
+   "scores": [
+    37,
+    40
+   ],
+   "actions": 116,
+   "model_decisions": 76,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2003-inkling-2-small-vs-gpt-6.1-terra",
+   "seed": 2003,
+   "names": [
+    "inkling-2-small",
+    "gpt-6.1-terra"
+   ],
+   "winner": 1,
+   "scores": [
+    21,
+    40
+   ],
+   "actions": 128,
+   "model_decisions": 88,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2003-gpt-6.1-terra-vs-inkling-2-small",
+   "seed": 2003,
+   "names": [
+    "gpt-6.1-terra",
+    "inkling-2-small"
+   ],
+   "winner": 1,
+   "scores": [
+    17,
+    59
+   ],
+   "actions": 107,
+   "model_decisions": 59,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2004-inkling-2-small-vs-gpt-6.1-terra",
+   "seed": 2004,
+   "names": [
+    "inkling-2-small",
+    "gpt-6.1-terra"
+   ],
+   "winner": 1,
+   "scores": [
+    21,
+    40
+   ],
+   "actions": 93,
+   "model_decisions": 61,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2004-gpt-6.1-terra-vs-inkling-2-small",
+   "seed": 2004,
+   "names": [
+    "gpt-6.1-terra",
+    "inkling-2-small"
+   ],
+   "winner": 0,
+   "scores": [
+    41,
+    29
+   ],
+   "actions": 115,
+   "model_decisions": 75,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2000-inkling-2-small-vs-minimax-m3.1-flash",
+   "seed": 2000,
+   "names": [
+    "inkling-2-small",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 0,
+   "scores": [
+    42,
+    22
+   ],
+   "actions": 99,
+   "model_decisions": 59,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2000-minimax-m3.1-flash-vs-inkling-2-small",
+   "seed": 2000,
+   "names": [
+    "minimax-m3.1-flash",
+    "inkling-2-small"
+   ],
+   "winner": 1,
+   "scores": [
+    2,
+    40
+   ],
+   "actions": 47,
+   "model_decisions": 39,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2001-inkling-2-small-vs-minimax-m3.1-flash",
+   "seed": 2001,
+   "names": [
+    "inkling-2-small",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 0,
+   "scores": [
+    77,
+    13
+   ],
+   "actions": 84,
+   "model_decisions": 44,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2001-minimax-m3.1-flash-vs-inkling-2-small",
+   "seed": 2001,
+   "names": [
+    "minimax-m3.1-flash",
+    "inkling-2-small"
+   ],
+   "winner": 1,
+   "scores": [
+    1,
+    40
+   ],
+   "actions": 24,
+   "model_decisions": 16,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2002-inkling-2-small-vs-minimax-m3.1-flash",
+   "seed": 2002,
+   "names": [
+    "inkling-2-small",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 1,
+   "scores": [
+    22,
+    50
+   ],
+   "actions": 78,
+   "model_decisions": 54,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2002-minimax-m3.1-flash-vs-inkling-2-small",
+   "seed": 2002,
+   "names": [
+    "minimax-m3.1-flash",
+    "inkling-2-small"
+   ],
+   "winner": 1,
+   "scores": [
+    7,
+    40
+   ],
+   "actions": 51,
+   "model_decisions": 27,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2003-inkling-2-small-vs-minimax-m3.1-flash",
+   "seed": 2003,
+   "names": [
+    "inkling-2-small",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 1,
+   "scores": [
+    12,
+    43
+   ],
+   "actions": 80,
+   "model_decisions": 40,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2003-minimax-m3.1-flash-vs-inkling-2-small",
+   "seed": 2003,
+   "names": [
+    "minimax-m3.1-flash",
+    "inkling-2-small"
+   ],
+   "winner": 1,
+   "scores": [
+    21,
+    42
+   ],
+   "actions": 110,
+   "model_decisions": 70,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2004-inkling-2-small-vs-minimax-m3.1-flash",
+   "seed": 2004,
+   "names": [
+    "inkling-2-small",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 0,
+   "scores": [
+    43,
+    31
+   ],
+   "actions": 108,
+   "model_decisions": 68,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2004-minimax-m3.1-flash-vs-inkling-2-small",
+   "seed": 2004,
+   "names": [
+    "minimax-m3.1-flash",
+    "inkling-2-small"
+   ],
+   "winner": 0,
+   "scores": [
+    40,
+    36
+   ],
+   "actions": 119,
+   "model_decisions": 71,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2000-minimax-m3.1-flash-vs-gpt-6.1-terra",
+   "seed": 2000,
+   "names": [
+    "minimax-m3.1-flash",
+    "gpt-6.1-terra"
+   ],
+   "winner": 1,
+   "scores": [
+    19,
+    40
+   ],
+   "actions": 61,
+   "model_decisions": 37,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2000-gpt-6.1-terra-vs-minimax-m3.1-flash",
+   "seed": 2000,
+   "names": [
+    "gpt-6.1-terra",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 0,
+   "scores": [
+    40,
+    5
+   ],
+   "actions": 40,
+   "model_decisions": 24,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2001-minimax-m3.1-flash-vs-gpt-6.1-terra",
+   "seed": 2001,
+   "names": [
+    "minimax-m3.1-flash",
+    "gpt-6.1-terra"
+   ],
+   "winner": 0,
+   "scores": [
+    62,
+    30
+   ],
+   "actions": 97,
+   "model_decisions": 65,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2001-gpt-6.1-terra-vs-minimax-m3.1-flash",
+   "seed": 2001,
+   "names": [
+    "gpt-6.1-terra",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 0,
+   "scores": [
+    40,
+    20
+   ],
+   "actions": 77,
+   "model_decisions": 53,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2002-minimax-m3.1-flash-vs-gpt-6.1-terra",
+   "seed": 2002,
+   "names": [
+    "minimax-m3.1-flash",
+    "gpt-6.1-terra"
+   ],
+   "winner": 1,
+   "scores": [
+    36,
+    40
+   ],
+   "actions": 54,
+   "model_decisions": 34,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2002-gpt-6.1-terra-vs-minimax-m3.1-flash",
+   "seed": 2002,
+   "names": [
+    "gpt-6.1-terra",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 0,
+   "scores": [
+    40,
+    28
+   ],
+   "actions": 94,
+   "model_decisions": 62,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2003-minimax-m3.1-flash-vs-gpt-6.1-terra",
+   "seed": 2003,
+   "names": [
+    "minimax-m3.1-flash",
+    "gpt-6.1-terra"
+   ],
+   "winner": 1,
+   "scores": [
+    12,
+    46
+   ],
+   "actions": 84,
+   "model_decisions": 60,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2003-gpt-6.1-terra-vs-minimax-m3.1-flash",
+   "seed": 2003,
+   "names": [
+    "gpt-6.1-terra",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 1,
+   "scores": [
+    16,
+    46
+   ],
+   "actions": 97,
+   "model_decisions": 57,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2004-minimax-m3.1-flash-vs-gpt-6.1-terra",
+   "seed": 2004,
+   "names": [
+    "minimax-m3.1-flash",
+    "gpt-6.1-terra"
+   ],
+   "winner": 1,
+   "scores": [
+    15,
+    48
+   ],
+   "actions": 66,
+   "model_decisions": 42,
+   "result": "natural",
+   "failure_kind": null
+  },
+  {
+   "id": "2004-gpt-6.1-terra-vs-minimax-m3.1-flash",
+   "seed": 2004,
+   "names": [
+    "gpt-6.1-terra",
+    "minimax-m3.1-flash"
+   ],
+   "winner": 0,
+   "scores": [
+    40,
+    31
+   ],
+   "actions": 88,
+   "model_decisions": 56,
+   "result": "natural",
+   "failure_kind": null
+  }
+ ]
+}
