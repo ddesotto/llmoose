@@ -1,0 +1,12 @@
+// Static replay site on Cloudflare Workers (assets only, no Worker script).
+// Build first: uv run --frozen python scripts/build_site.py
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "llmoose-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}
