@@ -17,13 +17,19 @@ from dotenv import load_dotenv
 from llmoose.agents.factory import POLICY_NAMES
 from llmoose.agents.prompt import PROMPT_VERSION, PROMPT_VERSIONS
 from llmoose.agents.providers import OPENROUTER_BASE_URL, ChatCompletionProvider
+from llmoose.benchmark.budget import Limits, SpendingGuard
 from llmoose.cli import play_command
 from llmoose.rules.ruleset import FEDERATION_RULESET_ID, RULESET_IDS
 from llmoose.simulation.artifacts import atomic_json, current_source_digest
+from llmoose.simulation.failures import HALT_KINDS, PAUSE_EXIT_CODE, BudgetHalt
+from llmoose.simulation.reporting import LLMMetrics
+from llmoose.simulation.runs import PAUSE_FILE
 from llmoose.simulation.validation import recover_run, validate_run
 
 SCHEMA = "llmoose.benchmark"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+# Stops no side caused; any other unattributed stop is "unknown".
+_SIDELESS_KINDS = frozenset({"step_limit", "interrupted", "budget_halt", "not_started"})
 _MISSING = object()
 _EXAMPLE_MODEL_IDS = {"MODEL", "OTHER_MODEL", "CANDIDATE_MODEL", "OPPONENT_MODEL"}
 
@@ -67,7 +73,24 @@ def _changed_fields(saved: Any, requested: Any, prefix: str = "") -> list[str]:
     return [prefix] if saved != requested else []
 
 
+def _side(args: argparse.Namespace, prefix: str) -> dict[str, Any]:
+    kind = getattr(args, prefix or "candidate")
+    llm = kind == "llm"
+    model = getattr(args, f"{prefix}_model" if prefix else "model") if llm else None
+    return {
+        "participant_id": getattr(args, f"{prefix}_participant_id" if prefix else "participant_id")
+        or model or kind,
+        "kind": kind,
+        "model": model,
+        "base_url": getattr(args, f"{prefix}_base_url" if prefix else "base_url") if llm else None,
+        "provider": None,
+        "expected_models": [],
+        "sampling": {"temperature": args.temperature, "temperature_supported": True} if llm else None,
+    }
+
+
 def _manifest(args: argparse.Namespace) -> dict[str, Any]:
+    uses_llm = "llm" in (args.candidate, args.opponent)
     return {
         "schema": SCHEMA,
         "schema_version": SCHEMA_VERSION,
@@ -76,21 +99,14 @@ def _manifest(args: argparse.Namespace) -> dict[str, Any]:
         "ruleset": args.ruleset,
         "target_score": args.target_score,
         "max_steps": args.max_steps,
-        "candidate": {"kind": args.candidate, "model": args.model if args.candidate == "llm" else None},
-        "opponent": {
-            "kind": args.opponent,
-            "model": args.opponent_model if args.opponent == "llm" else None,
-        },
+        "sides": {"candidate": _side(args, ""), "opponent": _side(args, "opponent")},
         "model_settings": {
-            "base_url": args.base_url if args.candidate == "llm" else None,
-            "prompt_version": args.prompt_version if "llm" in (args.candidate, args.opponent) else None,
-            "temperature": args.temperature if "llm" in (args.candidate, args.opponent) else None,
-            "max_tokens": args.max_tokens if "llm" in (args.candidate, args.opponent) else None,
-            "timeout": args.timeout if "llm" in (args.candidate, args.opponent) else None,
-            "strict": not args.assisted if "llm" in (args.candidate, args.opponent) else None,
-            "response_mode": args.llm_response_mode if "llm" in (args.candidate, args.opponent) else None,
-        },
-        "opponent_base_url": args.opponent_base_url if args.opponent == "llm" else None,
+            "prompt_version": args.prompt_version,
+            "max_tokens": args.max_tokens,
+            "timeout": args.timeout,
+            "strict": not args.assisted,
+            "response_mode": args.llm_response_mode,
+        } if uses_llm else None,
         "pairing": "candidate plays team 0 and team 1 for every seed",
         "initial_dealer": "NORTH",
         "primary_metric": "candidate win fraction over complete seed pairs",
@@ -137,22 +153,25 @@ def _play_args(args: argparse.Namespace, seed: int, team: int, path: Path) -> li
     return command
 
 
-def _play(command: list[str]) -> str | None:
-    # The CLI finalizes failed matches before exiting. Its exit status says
-    # nothing about artifact integrity: let the caller validate those artifacts.
+def _play(command: list[str], guard: SpendingGuard | None = None) -> tuple[str | None, bool]:
+    """Return (error, paused); artifact integrity is checked by the caller."""
     try:
-        code = play_command(command)
+        code = play_command(command, guard=guard)
     except SystemExit as exc:
         code = exc.code
     if code == 130:
         raise KeyboardInterrupt
+    if code == PAUSE_EXIT_CODE:
+        return None, True
     if code not in (None, 0):
-        return f"Match command exited with status {code}"
-    return None
+        return f"Match command exited with status {code}", False
+    return None, False
 
 
-def _job_result(args: argparse.Namespace, seed: int, team: int, output: Path) -> dict[str, Any]:
-    path = _job_path(output, seed, team)
+def run_game(
+    path: Path, new_argv: list[str], resume_extra: list[str], guard: SpendingGuard | None
+) -> tuple[str, str | None]:
+    """Start, resume, or finalize one game; return (validation status, error)."""
     error = None
     try:
         if path.exists():
@@ -160,48 +179,174 @@ def _job_result(args: argparse.Namespace, seed: int, team: int, output: Path) ->
             if verdict["status"] == "needs_finalization":
                 recover_run(path)
             elif verdict["status"] == "partial":
-                resume = ["--resume-run", str(path)]
-                for assigned_team in (0, 1):
-                    candidate_side = assigned_team == team
-                    key_env = args.api_key_env if candidate_side else args.opponent_api_key_env
-                    if key_env and (args.candidate if candidate_side else args.opponent) == "llm":
-                        resume += [f"--team-{assigned_team}-api-key-env", key_env]
-                error = _play(resume)
+                error, _ = _play(["--resume-run", str(path), *resume_extra], guard)
         else:
-            error = _play(_play_args(args, seed, team, path))
-        verdict = validate_run(path, allow_partial=True)
-        validation_status = verdict["status"]
+            error, _ = _play(new_argv, guard)
+        return validate_run(path, allow_partial=True)["status"], error
     except (OSError, ValueError, KeyError, TypeError, SystemExit) as exc:
-        validation_status = "invalid"
-        error = str(exc)
-    result_path = path / "result.json"
-    result = json.loads(result_path.read_text()) if result_path.exists() else {}
-    report_path = path / "report.json"
-    report = json.loads(report_path.read_text()) if report_path.exists() else {}
-    complete = validation_status == "finalized" and result.get("status") == "completed" and result.get("winner") in (0, 1)
-    scores = result.get("scores")
-    game_teams = report.get("game", {}).get("teams", [])
-    llm_teams = report.get("llm", {}).get("by_team", {})
-    return {
-        "job_id": f"seed-{seed}-candidate-team-{team}",
-        "seed": seed,
-        "candidate_team": team,
-        "run_dir": str(path.relative_to(output)),
-        "run_id": result.get("run_id"),
-        "validation_status": validation_status,
-        "status": result.get("status", "partial"),
-        "error": (error or result.get("error")) if validation_status == "invalid"
-        else (result.get("error") or error),
-        "complete": complete,
-        "candidate_won": result["winner"] == team if complete else None,
-        "candidate_stone_margin": scores[team] - scores[1 - team] if complete else None,
-        "actions": result.get("actions"),
-        "candidate_game": game_teams[team] if len(game_teams) == 2 else None,
-        "opponent_game": game_teams[1 - team] if len(game_teams) == 2 else None,
-        "candidate_llm_metrics": llm_teams.get(str(team)),
-        "opponent_llm_metrics": llm_teams.get(str(1 - team)),
-        "resolved_models": report.get("llm", {}).get("resolved_models", []),
+        return "invalid", str(exc)
+
+
+def _read(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def job_row(
+    output: Path, path: Path, *, job_id: str, seed: int, candidate_team: int,
+    sides: dict[str, dict[str, Any]], validation_status: str, error: str | None,
+) -> dict[str, Any]:
+    """One v2 game row; failure facts come from the run's own typed records."""
+    result, report, pause = _read(path / "result.json"), _read(path / "report.json"), {}
+    complete = (
+        validation_status == "finalized" and result.get("status") == "completed"
+        and result.get("winner") in (0, 1)
+    )
+    seat, stop_reason = None, None
+    if complete:
+        kind = None
+    elif validation_status == "invalid":
+        kind = "other"
+    elif validation_status == "finalized":
+        kind, seat = result.get("failure_kind") or "other", result.get("failing_seat")
+    else:
+        pause = _read(path / PAUSE_FILE)
+        if pause:
+            kind, seat, stop_reason = pause["failure_kind"], pause["failing_seat"], pause["stop_reason"]
+        else:
+            try:
+                unfinished = validate_run(path, allow_partial=True)["unfinished_attempt_ids"]
+            except (OSError, ValueError, KeyError, TypeError):
+                unfinished = []
+            kind = "outcome_unknown" if unfinished else "interrupted"
+    teams = {"candidate": candidate_team, "opponent": 1 - candidate_team}
+    if kind is None or kind in _SIDELESS_KINDS:
+        failing_side = "none"
+    elif seat is None:
+        failing_side = "unknown"
+    else:
+        failing_side = "candidate" if seat % 2 == candidate_team else "opponent"
+    llm = report.get("llm", {})
+    by_team, models = llm.get("by_team", {}), llm.get("resolved_models_by_team", {})
+    assisted = {
+        side: 0 if sides[side]["kind"] != "llm"
+        else (by_team.get(str(team), {}).get("fallbacks", 0) if report else None)
+        for side, team in teams.items()
     }
+    game_teams = report.get("game", {}).get("teams", [])
+    # Unfinished games keep their partial score from the report.
+    scores = result.get("scores") or (
+        [team["stones"] for team in game_teams] if len(game_teams) == 2 else None
+    )
+
+    def metrics(team: int, side: str) -> dict[str, Any] | None:
+        # Null only when the report is missing; a silent LLM side reports zeros.
+        if not report or sides[side]["kind"] != "llm":
+            return by_team.get(str(team)) if report else None
+        return by_team.get(str(team)) or LLMMetrics().to_dict()
+    return {
+        "job_id": job_id,
+        "seed": seed,
+        "candidate_team": candidate_team,
+        "run_dir": str(path.relative_to(output)),
+        "run_id": result.get("run_id") or report.get("run_id"),
+        "validation_status": validation_status,
+        "status": result.get("status") or report.get("status", "partial"),
+        "error": error if validation_status == "invalid"
+        else (result.get("error") or report.get("error") or error),
+        "complete": complete,
+        "failure_kind": kind,
+        "failing_side": failing_side,
+        "stop_reason": stop_reason,
+        "assisted_actions": assisted,
+        "used_fallback": None if None in assisted.values() else any(assisted.values()),
+        "candidate_won": result["winner"] == candidate_team if complete else None,
+        "candidate_stone_margin": scores[candidate_team] - scores[1 - candidate_team] if complete else None,
+        "scores": scores,
+        "actions": result.get("actions", report.get("game", {}).get("actions")),
+        "candidate_game": game_teams[candidate_team] if len(game_teams) == 2 else None,
+        "opponent_game": game_teams[1 - candidate_team] if len(game_teams) == 2 else None,
+        "candidate_llm_metrics": metrics(candidate_team, "candidate"),
+        "opponent_llm_metrics": metrics(1 - candidate_team, "opponent"),
+        "candidate_resolved_models": models.get(str(candidate_team), []),
+        "opponent_resolved_models": models.get(str(1 - candidate_team), []),
+    }
+
+
+def not_started_row(
+    output: Path, path: Path, *, job_id: str, seed: int, candidate_team: int, stop_reason: str,
+) -> dict[str, Any]:
+    return {
+        "job_id": job_id, "seed": seed, "candidate_team": candidate_team,
+        "run_dir": str(path.relative_to(output)) if path.exists() else None,
+        "run_id": None, "validation_status": None, "status": "not_started", "error": None,
+        "complete": False, "failure_kind": "not_started", "failing_side": "none",
+        "stop_reason": stop_reason, "assisted_actions": {"candidate": 0, "opponent": 0},
+        "used_fallback": False, "candidate_won": None, "candidate_stone_margin": None,
+        "scores": None, "actions": None,
+    }
+
+
+def _resume_extra(args: argparse.Namespace, team: int) -> list[str]:
+    extra = []
+    for assigned_team in (0, 1):
+        candidate_side = assigned_team == team
+        key_env = args.api_key_env if candidate_side else args.opponent_api_key_env
+        if key_env and (args.candidate if candidate_side else args.opponent) == "llm":
+            extra += [f"--team-{assigned_team}-api-key-env", key_env]
+    return extra
+
+
+def _status(path: Path) -> str | None:
+    try:
+        return validate_run(path, allow_partial=True)["status"] if path.exists() else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return "invalid"
+
+
+def run_pair(
+    output: Path,
+    manifest: dict[str, Any],
+    games: list[dict[str, Any]],
+    guard: SpendingGuard | None,
+    *,
+    halted: dict[str, str] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, str] | None]:
+    """Run planned games in order; after a halt, unfinished games become not_started rows.
+
+    Each game: job_id, seed, candidate_team, path, new_argv, resume_extra.
+    """
+    jobs: list[dict[str, Any]] = []
+    for game in games:
+        keys = {key: game[key] for key in ("job_id", "seed", "candidate_team")}
+        path = game["path"]
+        status = _status(path)
+        error = None
+        if status in (None, "partial", "needs_finalization") and halted is None and guard is not None:
+            try:
+                guard.check()
+            except BudgetHalt as exc:
+                halted = {"failure_kind": "budget_halt", "stop_reason": exc.reason, "job_id": game["job_id"]}
+        if status in (None, "partial", "needs_finalization") and halted is None:
+            if guard is not None:
+                ids = [manifest["sides"][side]["participant_id"] for side in ("candidate", "opponent")]
+                guard.context = {"suite_id": manifest["suite_id"], "job_id": game["job_id"]}
+                guard.team_participants = ids if game["candidate_team"] == 0 else ids[::-1]
+            status, error = run_game(path, game["new_argv"], game["resume_extra"], guard)
+        if status is None:
+            row = not_started_row(output, path, stop_reason=halted["stop_reason"], **keys)
+        else:
+            row = job_row(
+                output, path, sides=manifest["sides"], validation_status=status, error=error, **keys
+            )
+            if halted is None and row["failure_kind"] in HALT_KINDS:
+                halted = {
+                    "failure_kind": row["failure_kind"],
+                    "stop_reason": row["stop_reason"] or row["failure_kind"],
+                    "job_id": game["job_id"],
+                }
+        jobs.append(row)
+        atomic_json(output / "summary.json", aggregate(manifest, jobs, halted=halted))
+    return jobs, halted
 
 
 def _interval(values: list[float], *, seed: int = 2026, repetitions: int = 2000) -> list[float] | None:
@@ -215,7 +360,9 @@ def _interval(values: list[float], *, seed: int = 2026, repetitions: int = 2000)
     return [estimates[int(0.025 * (repetitions - 1))], estimates[int(0.975 * (repetitions - 1))]]
 
 
-def aggregate(manifest: dict[str, Any], jobs: list[dict[str, Any]]) -> dict[str, Any]:
+def aggregate(
+    manifest: dict[str, Any], jobs: list[dict[str, Any]], *, halted: dict[str, str] | None = None
+) -> dict[str, Any]:
     """Aggregate by seed, never silently treating a failed half-pair as a loss."""
     by_seed = {seed: [] for seed in manifest["seeds"]}
     for job in jobs:
@@ -252,6 +399,12 @@ def aggregate(manifest: dict[str, Any], jobs: list[dict[str, Any]]) -> dict[str,
             "repetitions": 2000, "seed": 2026, "confidence_level": 0.95,
         },
         "candidate_mean_stone_margin": sum(margins) / len(margins) if margins else None,
+        "scoring_note": "natural results only; failure_policy (forfeits) is applied by the results table",
+        "failure_kinds": {
+            kind: sum(job.get("failure_kind") == kind for job in jobs)
+            for kind in sorted({job.get("failure_kind") for job in jobs} - {None})
+        },
+        "halted": halted,
         "pairs": pairs,
         "jobs": jobs,
     }
@@ -273,6 +426,11 @@ def benchmark_command(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--opponent-model")
     parser.add_argument("--opponent-base-url", default=OPENROUTER_BASE_URL)
     parser.add_argument("--opponent-api-key-env")
+    parser.add_argument("--participant-id", help="Candidate label in reports (default: model or policy)")
+    parser.add_argument("--opponent-participant-id")
+    parser.add_argument("--max-cost-usd", type=float, help="Stop before a request once reported cost reaches this")
+    parser.add_argument("--max-requests", type=int, help="Stop before a request once this many were sent")
+    parser.add_argument("--max-wall-seconds", type=float, help="Stop before a request after this long")
     parser.add_argument("--prompt-version", type=int, choices=PROMPT_VERSIONS, default=PROMPT_VERSION)
     parser.add_argument(
         "--llm-response-mode", choices=("strict", "compatible"), default="strict",
@@ -339,15 +497,30 @@ def benchmark_command(argv: Sequence[str] | None = None) -> int:
             parser.error("Output directory is not empty and has no benchmark manifest")
         args.output.mkdir(parents=True, exist_ok=True)
         atomic_json(path, manifest)
-    jobs = []
     try:
-        with _suite_lock(args.output):
-            for seed in args.seeds:
-                for team in (0, 1):
-                    jobs.append(_job_result(args, seed, team, args.output))
-                    atomic_json(args.output / "summary.json", aggregate(manifest, jobs))
+        guard = SpendingGuard(args.output / "ledger.jsonl", Limits(
+            args.max_cost_usd, args.max_requests, args.max_wall_seconds
+        ))
     except ValueError as exc:
         parser.error(str(exc))
-    report = aggregate(manifest, jobs)
-    print(json.dumps({"coverage": report["coverage"], "candidate_win_rate": report["candidate_win_rate"], "confidence_interval": report["candidate_win_rate_95pct_bootstrap"]}, indent=2))
+    games = [
+        {
+            "job_id": f"seed-{seed}-candidate-team-{team}", "seed": seed, "candidate_team": team,
+            "path": _job_path(args.output, seed, team),
+            "new_argv": _play_args(args, seed, team, _job_path(args.output, seed, team)),
+            "resume_extra": _resume_extra(args, team),
+        }
+        for seed in args.seeds for team in (0, 1)
+    ]
+    try:
+        with _suite_lock(args.output):
+            jobs, halted = run_pair(args.output, manifest, games, guard)
+    except ValueError as exc:
+        parser.error(str(exc))
+    report = aggregate(manifest, jobs, halted=halted)
+    print(json.dumps({
+        "coverage": report["coverage"], "candidate_win_rate": report["candidate_win_rate"],
+        "confidence_interval": report["candidate_win_rate_95pct_bootstrap"],
+        "failure_kinds": report["failure_kinds"], "halted": halted, "spend": guard.totals(),
+    }, indent=2))
     return 0 if report["coverage"]["complete_pairs"] == report["coverage"]["planned_pairs"] else 1

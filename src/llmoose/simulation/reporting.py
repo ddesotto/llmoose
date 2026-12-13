@@ -124,6 +124,7 @@ class DecisionReporter:
         self.by_seat: dict[int, LLMMetrics] = {}
         self.by_team: dict[int, LLMMetrics] = {}
         self.models: set[str] = set()
+        self.models_by_team: dict[int, set[str]] = {}
         self.on_journal = None
         self.on_new_record = None
         self.append = append
@@ -174,6 +175,7 @@ class DecisionReporter:
         self.by_team.setdefault(seat % 2, LLMMetrics()).add(record)
         if record.get("model"):
             self.models.add(record["model"])
+            self.models_by_team.setdefault(seat % 2, set()).add(record["model"])
 
     def metrics(self) -> dict[str, object]:
         return {
@@ -181,6 +183,9 @@ class DecisionReporter:
             "by_seat": {str(k): v.to_dict() for k, v in self.by_seat.items()},
             "by_team": {str(k): v.to_dict() for k, v in self.by_team.items()},
             "resolved_models": sorted(self.models),
+            "resolved_models_by_team": {
+                str(team): sorted(models) for team, models in sorted(self.models_by_team.items())
+            },
         }
 
 
