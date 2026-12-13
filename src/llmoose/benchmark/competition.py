@@ -154,9 +154,11 @@ def check_catalog(manifest: dict[str, Any], fetch=_get_json) -> list[str]:
         if m["temperature"] is not None and "temperature" not in params:
             problems.append(f"{m['name']}: temperature is no longer supported")
         endpoints = fetch(f"{base}/models/{quote(m['model'])}/endpoints")["data"]["endpoints"]
-        tags = {e.get("tag") for e in endpoints}
-        if m["provider"] not in tags:
+        pinned = [e for e in endpoints if e.get("tag") == m["provider"]]
+        if not pinned:
             problems.append(f"{m['name']}: provider {m['provider']!r} no longer serves it")
+        elif (pinned[0].get("max_completion_tokens") or math.inf) < manifest["settings"]["max_tokens"]:
+            problems.append(f"{m['name']}: provider caps output below max_tokens")
     return problems
 
 
