@@ -33,24 +33,28 @@ hardware readiness. The learning HTML workspace is not a live tournament viewer.
 
 ### TASK-11 — Freeze one simple competition
 
-- [ ] Start with three named LLMs. Each model controls both seats of its partnership
+- [x] Start with three named LLMs. Each model controls both seats of its partnership
       through separate private observations; this measures partnership strength.
-- [ ] Freeze exact model IDs/endpoints, ruleset, prompt version, target 40,
+- [x] Freeze exact model IDs/endpoints, ruleset, prompt version, target 40,
       temperature, output-token limit, timeout, step limit, and source snapshot.
       Record requested and returned model identities. Label provider defaults or
       unobservable reasoning settings; equal token caps do not mean equal compute.
-- [ ] Use strict mode for the first track. Report invalid output, provider errors,
+- [x] Use strict mode for the first track. Report invalid output, provider errors,
       step limits, interruption, and recovery fallback separately. Recovered games
       containing substituted actions belong outside the unassisted score.
-- [ ] Fix the smoke and publication seed lists before running. Run each unordered
+- [x] Fix the smoke and publication seed lists before running. Run each unordered
       model pair once per seed with both partnership assignments. Keep the existing
       dealer convention fixed and disclose it; dealer rotations can follow later.
-- [ ] Freeze a future evaluation seed pool separately from games intended for
+- [x] Freeze a future evaluation seed pool separately from games intended for
       training. All seats, mirrors, and continuations from a deal stay together.
 
 **Done when:** one short manifest defines the whole competition and its failure
 policy. This release measures gameplay under the supplied rules and legal menu;
 it does not independently measure internalized rule knowledge.
+
+**Done:** `src/llmoose/benchmark/data/competition_v1.json` (hash-frozen), inspected
+with `llmoose-competition [--plan smoke|publication] [--check-catalog]`. See
+[BENCHMARK_PROTOCOL.md](BENCHMARK_PROTOCOL.md#competition-v1).
 
 ### TASK-12 — Run and resume the games
 
