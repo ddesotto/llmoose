@@ -186,6 +186,15 @@ def build_manifest(
                     if metadata["teams"][int(seat) % 2] == "llm"
                     else None
                 ),
+                **(
+                    {
+                        "provider_order": metadata["provider_orders"][int(seat) % 2],
+                        "expected_models": metadata["expected_models"][int(seat) % 2],
+                        "temperature": metadata["temperatures"][int(seat) % 2],
+                    }
+                    if "provider_orders" in metadata
+                    else {}
+                ),
                 "checkpoint_revision": None,
                 "tokenizer_revision": None,
                 "revision_reason": "not exposed by the current provider or baseline interface",
