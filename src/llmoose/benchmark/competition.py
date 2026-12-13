@@ -1,4 +1,4 @@
-"""Frozen three-model competition manifest, job plan, and catalog preflight."""
+"""Frozen competition manifests, job plan, and catalog preflight."""
 
 from __future__ import annotations
 
@@ -14,8 +14,13 @@ from llmoose.agents.prompt import PROMPT_VERSIONS
 from llmoose.benchmark.contract import development_manifest, fingerprint, load_data
 from llmoose.rules.ruleset import RULESET_IDS
 
-MANIFEST_FILE = "competition_v1.json"
-FROZEN_SHA256 = "6f410e4ccb58a213804194ea37f46de30f38ecd08de34ff9f335d54887569374"
+# Each published competition is frozen: a version maps to its manifest and hash.
+COMPETITIONS = {
+    "v1": ("competition_v1.json", "6f410e4ccb58a213804194ea37f46de30f38ecd08de34ff9f335d54887569374"),
+    "v2": ("competition_v2.json", "e848b3ee1afd39f7ad8e8996d8010260e1715054301cfe80aeedd6e3fa8a852f"),
+}
+DEFAULT_COMPETITION = "v1"
+MANIFEST_FILE, FROZEN_SHA256 = COMPETITIONS[DEFAULT_COMPETITION]
 TRACKS = ("smoke", "publication")
 FAILURE_POLICY = {
     "invalid_output": "forfeit", "truncated": "forfeit",
@@ -78,12 +83,23 @@ def validate(manifest: dict[str, Any]) -> None:
              "Failure policy must map exactly the runner's failure kinds")
 
 
-def load_competition(*, verify_frozen: bool = True) -> dict[str, Any]:
-    manifest = load_data(MANIFEST_FILE)
-    if verify_frozen and fingerprint(manifest) != FROZEN_SHA256:
+def load_competition(version: str = DEFAULT_COMPETITION, *, verify_frozen: bool = True) -> dict[str, Any]:
+    if version not in COMPETITIONS:
+        raise ValueError(f"Unknown competition {version!r}; choose from {sorted(COMPETITIONS)}")
+    filename, frozen = COMPETITIONS[version]
+    manifest = load_data(filename)
+    if verify_frozen and fingerprint(manifest) != frozen:
         raise ValueError("Competition manifest drift: publish a new competition version")
     validate(manifest)
     return manifest
+
+
+def load_competition_by_sha256(sha256: str) -> dict[str, Any]:
+    """The frozen manifest a queue recorded, found by its hash."""
+    for version, (_, frozen) in COMPETITIONS.items():
+        if frozen == sha256:
+            return load_competition(version)
+    raise ValueError("Queue was run under an unknown competition manifest")
 
 
 def plan(manifest: dict[str, Any], track: str) -> list[dict[str, Any]]:
@@ -172,13 +188,14 @@ def check_catalog(manifest: dict[str, Any], fetch=_get_json) -> list[str]:
 
 
 def competition_command(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Inspect the frozen model competition")
+    parser = argparse.ArgumentParser(description="Inspect a frozen model competition")
+    parser.add_argument("--competition", choices=sorted(COMPETITIONS), default=DEFAULT_COMPETITION)
     parser.add_argument("--plan", choices=TRACKS, help="Print every planned game of a track")
     parser.add_argument("--check-catalog", action="store_true",
                         help="Check pins against OpenRouter's public catalog (no key, no cost)")
     args = parser.parse_args(argv)
     try:
-        manifest = load_competition()
+        manifest = load_competition(args.competition)
     except (ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))
     if args.plan:
@@ -186,7 +203,7 @@ def competition_command(argv: Sequence[str] | None = None) -> int:
     else:
         print(json.dumps({
             "competition_id": manifest["competition_id"],
-            "sha256": FROZEN_SHA256,
+            "sha256": COMPETITIONS[args.competition][1],
             "models": [m["model"] for m in manifest["models"]],
             "games": {t: len(plan(manifest, t)) for t in TRACKS},
             "failure_policy": manifest["failure_policy"],

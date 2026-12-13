@@ -1,4 +1,4 @@
-"""Sequential round-robin queue over the frozen competition, resumable game by game."""
+"""Sequential round-robin queue over a frozen competition, resumable game by game."""
 
 from __future__ import annotations
 
@@ -14,13 +14,15 @@ from dotenv import load_dotenv
 
 from llmoose.benchmark.budget import Limits, SpendingGuard
 from llmoose.benchmark.competition import (
-    FROZEN_SHA256,
+    COMPETITIONS,
+    DEFAULT_COMPETITION,
     TRACKS,
     check_catalog,
     load_competition,
     plan,
     play_args,
 )
+from llmoose.benchmark.contract import fingerprint
 from llmoose.benchmark.runner import (
     SCHEMA,
     SCHEMA_VERSION,
@@ -58,7 +60,7 @@ def pair_manifest(manifest: dict[str, Any], track: str, pairing: list[str], sour
         "schema": SCHEMA,
         "schema_version": SCHEMA_VERSION,
         "suite_id": f"{manifest['competition_id']}:{track}:{'~'.join(pairing)}",
-        "competition": {"id": manifest["competition_id"], "sha256": FROZEN_SHA256, "track": track},
+        "competition": {"id": manifest["competition_id"], "sha256": fingerprint(manifest), "track": track},
         "seeds": list(spec["seeds"]),
         "ruleset": settings["ruleset"],
         "target_score": spec["target_score"],
@@ -117,7 +119,7 @@ def run_queue(
         "schema": QUEUE_SCHEMA,
         "schema_version": QUEUE_SCHEMA_VERSION,
         "competition_id": manifest["competition_id"],
-        "competition_sha256": FROZEN_SHA256,
+        "competition_sha256": fingerprint(manifest),
         "track": track,
         "source_sha256": source,
         "participants": [m["name"] for m in manifest["models"]],
@@ -194,7 +196,8 @@ def run_queue(
 
 
 def queue_command(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the frozen competition's round-robin queue")
+    parser = argparse.ArgumentParser(description="Run a frozen competition's round-robin queue")
+    parser.add_argument("--competition", choices=sorted(COMPETITIONS), default=DEFAULT_COMPETITION)
     parser.add_argument("--track", required=True, choices=TRACKS)
     parser.add_argument("--root", type=Path, default=Path("runs/competitions"))
     parser.add_argument("--max-cost-usd", type=float, help="Stop before a request once the stage's reported cost reaches this")
@@ -202,7 +205,7 @@ def queue_command(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--max-wall-seconds", type=float, help="Stop before a request after this long in this invocation")
     args = parser.parse_args(argv)
     try:
-        manifest = load_competition()
+        manifest = load_competition(args.competition)
         limits = Limits(args.max_cost_usd, args.max_requests, args.max_wall_seconds)
     except (ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))

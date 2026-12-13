@@ -1,0 +1,183 @@
+{
+  "competition_id": "moosebench-competition-v2",
+  "schema": "llmoose.competition",
+  "schema_version": 1,
+  "measures": "Partnership strength under the supplied rules and legal action menu. It does not independently measure internalized rule knowledge.",
+  "environment_sha256": "a1438613b0c5df0216af42695f3654589c86705ce408ff8c0ab006ccbd63d3a8",
+  "development_suite": "moosebench-development-v1",
+  "format": {
+    "partnership": "One model controls both seats of its team through separate private observations and separate provider instances; no shared partner memory.",
+    "pairings": "Every unordered model pair plays once per seed in both team assignments.",
+    "initial_dealer": "NORTH",
+    "dealer_rotation": "Not applied in v1; the fixed dealer convention is disclosed and may rotate in a later version."
+  },
+  "endpoint": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "catalog_checked_on": "2026-12-13"
+  },
+  "models": [
+    {
+      "name": "inkling-2-small",
+      "model": "thinkingmachines/inkling-2-small",
+      "accepted_response_models": [
+        "thinkingmachines/inkling-2-small",
+        "thinkingmachines/inkling-2-small-20261107"
+      ],
+      "provider": "together",
+      "temperature": 1.0,
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage",
+      "temperature_note": "vendor-recommended 1.0 (Thinking Machines launch evaluations and Unsloth Inkling guide); temperature is model-specific, not a global setting"
+    },
+    {
+      "name": "minimax-m3.1-flash",
+      "model": "minimax/minimax-m3.1-flash",
+      "accepted_response_models": [
+        "minimax/minimax-m3.1-flash",
+        "minimax/minimax-m3.1-flash-20261019"
+      ],
+      "provider": "together",
+      "temperature": 1.0,
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage",
+      "temperature_note": "vendor-recommended 1.0 with top_p 0.95 (MiniMax model card via vLLM recipe and model profiles); only temperature is sent"
+    },
+    {
+      "name": "inkling-2-mini",
+      "model": "thinkingmachines/inkling-2-mini",
+      "accepted_response_models": [
+        "thinkingmachines/inkling-2-mini",
+        "thinkingmachines/inkling-2-mini-20261120"
+      ],
+      "provider": "deepinfra/fp4",
+      "temperature": 1.0,
+      "temperature_note": "generation_config.json temperature 1.0 (hf thinkingmachines/Inkling-2-Mini). Untuned parent of the planned TASK-04 student; every OpenRouter endpoint is fp4, so it differs numerically from the bf16 weights trained on Tinker",
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage"
+    },
+    {
+      "name": "qwen4-35b-a3b",
+      "model": "qwen/qwen4-35b-a3b",
+      "accepted_response_models": [
+        "qwen/qwen4-35b-a3b",
+        "qwen/qwen4-35b-a3b-20261203"
+      ],
+      "provider": "alibaba",
+      "temperature": 1.0,
+      "temperature_note": "generation_config.json temperature 1.0 with top_p 0.95, top_k 20 (hf Qwen/Qwen4-35B-A3B); only temperature is sent",
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage"
+    },
+    {
+      "name": "deepseek-v4.1-flash",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "accepted_response_models": [
+        "deepseek/deepseek-v4.1-flash-1017",
+        "deepseek/deepseek-v4.1-flash-20261017"
+      ],
+      "provider": "deepinfra/fp8",
+      "temperature": 1.0,
+      "temperature_note": "model card recommends temperature 1.0, top_p 1.0 (hf deepseek-ai/DeepSeek-V4.1-Flash-1017)",
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage"
+    },
+    {
+      "name": "claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "accepted_response_models": [
+        "anthropic/claude-haiku-5.5",
+        "anthropic/claude-haiku-5.5-20261007"
+      ],
+      "provider": "anthropic",
+      "temperature": null,
+      "temperature_note": "unsupported by the model on OpenRouter; omitted, provider default applies",
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage"
+    },
+    {
+      "name": "gemma-4-26b-a4b",
+      "model": "google/gemma-4-26b-a4b-it",
+      "accepted_response_models": [
+        "google/gemma-4-26b-a4b-it",
+        "google/gemma-4-26b-a4b-it-20260403"
+      ],
+      "provider": "coreweave/bf16",
+      "temperature": 1.0,
+      "temperature_note": "generation_config.json temperature 1.0 with top_p 0.95, top_k 64 (hf google/gemma-4-26B-A4B-it); only temperature is sent",
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage"
+    },
+    {
+      "name": "mistral-small-4",
+      "model": "mistralai/mistral-small-2603",
+      "accepted_response_models": [
+        "mistralai/mistral-small-2603"
+      ],
+      "provider": "mistral/zdr",
+      "temperature": 0.7,
+      "temperature_note": "model card: temperature 0.7 with reasoning enabled (hf mistralai/Mistral-Small-4-119B-2603)",
+      "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage"
+    }
+  ],
+  "settings": {
+    "ruleset": "mus_8r8a_federation_no_senas_v2",
+    "prompt_version": 5,
+    "llm_response_mode": "compatible",
+    "unassisted": true,
+    "include_reasoning": false,
+    "max_tokens": 16384,
+    "timeout_seconds": 300.0,
+    "compute_note": "Every model gets the same declared reasoning budget (8000 tokens) inside max_tokens 16384; equal budgets are not equal compute. v2 keeps the v1 prompt and settings and swaps in small, low-cost models under a $20 total budget; GPT-6.1 Terra is not included.",
+    "reasoning_max_tokens": 8000,
+    "sampling_policy": "Each model uses its vendor-recommended temperature, recorded with its source; it is omitted where the API rejects it."
+  },
+  "tracks": {
+    "smoke": {
+      "purpose": "Plumbing, cost and latency check; never part of the leaderboard.",
+      "deal_group": "development",
+      "seeds": [
+        1001
+      ],
+      "target_score": 8,
+      "max_steps": 1000,
+      "scored": false
+    },
+    "publication": {
+      "purpose": "Provisional leaderboard of small models (v2).",
+      "deal_group": "test",
+      "seeds": [
+        2005,
+        2006,
+        2007,
+        2008,
+        2009
+      ],
+      "target_score": 40,
+      "max_steps": 1000,
+      "scored": true
+    }
+  },
+  "seed_pools": {
+    "evaluation": "development_v1 test group (2000-2049); never train or tune on it.",
+    "training": "development_v1 train group (0-199).",
+    "grouping": "All seats, mirrors, dealer rotations and continuations from a seed stay in that seed's group."
+  },
+  "failure_policy": {
+    "invalid_output": "forfeit",
+    "truncated": "forfeit",
+    "provider_error": "exclude",
+    "model_mismatch": "exclude",
+    "step_limit": "exclude",
+    "interrupted": "exclude",
+    "outcome_unknown": "exclude",
+    "budget_halt": "exclude",
+    "not_started": "exclude",
+    "other": "exclude",
+    "assisted_actions": "exclude_precedes_forfeit"
+  },
+  "failure_policy_notes": {
+    "forfeit": "The partnership whose model produced the failure loses the game; the seed pair stays scored. Each forfeit kind is also reported separately.",
+    "exclude": "The game is incomplete: excluded from the score with no fabricated winner, and resumable where the runner allows it.",
+    "exclude_precedes_forfeit": "A game containing a substituted (recovery fallback) action is excluded from the unassisted score, even if it would otherwise be a forfeit.",
+    "truncated": "finish_reason=length with no legal answer.",
+    "model_mismatch": "Returned model or provider differs from the frozen pin; halts the queue for a human decision.",
+    "pair_rule": "A seed pair is scored only when both assignments have a scored outcome (completed or forfeit).",
+    "unknown_kinds": "Aggregation refuses any failure kind this map does not name."
+  },
+  "source_policy": "Each suite records its source digest at start; resume requires the same source. Code or manifest changes start a new suite identity. Spending limits are run-time settings outside this manifest.",
+  "identity_policy": "Provider identity is enforced by routing (order=[provider], allow_fallbacks=false) and a catalog preflight before each run. A response may name the requested alias or the dated slug; a missing provider field is recorded as unobserved. A different named model or provider stops the game as model_mismatch."
+}

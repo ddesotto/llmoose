@@ -6,9 +6,11 @@ import pytest
 from test_artifacts import _cut_after
 
 from llmoose.benchmark.competition import (
+    COMPETITIONS,
     FROZEN_SHA256,
     check_catalog,
     load_competition,
+    load_competition_by_sha256,
     plan,
     play_args,
     validate,
@@ -35,6 +37,25 @@ def test_frozen_manifest_defines_three_models_and_both_tracks(manifest):
         for pairing in {tuple(job["pairing"]) for job in jobs}:
             mirrored = [j["teams"] for j in jobs if j["seed"] == seed and tuple(j["pairing"]) == pairing]
             assert sorted(mirrored) == sorted([list(pairing), list(reversed(pairing))])
+
+
+def test_v2_freezes_eight_small_models_on_fresh_seeds(manifest):
+    v2 = load_competition("v2")
+    filename, frozen = COMPETITIONS["v2"]
+    assert fingerprint(load_data(filename)) == frozen
+    assert len(v2["models"]) == 8 and "gpt-6.1-terra" not in {m["name"] for m in v2["models"]}
+    assert len(plan(v2, "publication")) == 28 * 5 * 2
+    assert not set(v2["tracks"]["publication"]["seeds"]) & set(manifest["tracks"]["publication"]["seeds"])
+    assert v2["settings"] == {**manifest["settings"], "compute_note": v2["settings"]["compute_note"]}
+
+
+def test_competitions_are_found_by_hash():
+    for version, (_, frozen) in COMPETITIONS.items():
+        assert load_competition_by_sha256(frozen) == load_competition(version)
+    with pytest.raises(ValueError, match="unknown competition"):
+        load_competition_by_sha256("0" * 64)
+    with pytest.raises(ValueError, match="Unknown competition"):
+        load_competition("v9")
 
 
 def _broken(manifest, change):

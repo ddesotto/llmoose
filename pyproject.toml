@@ -24,6 +24,7 @@ train = [
   "trl>=1.12.0",
   "vllm>=0.28.0",
 ]
+tinker = ["tinker==0.43.0", "tinker-cookbook==0.8.2"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
@@ -36,6 +37,8 @@ llmoose-competition = "llmoose.benchmark.competition:competition_command"
 llmoose-queue = "llmoose.benchmark.queue:queue_command"
 llmoose-leaderboard = "llmoose.benchmark.leaderboard:leaderboard_command"
 llmoose-export-public = "llmoose.benchmark.public:export_command"
+llmoose-demos = "llmoose.training.demonstrations:demonstrations_command"
+llmoose-tinker-sft = "llmoose.training.tinker_sft:sft_command"
 
 [tool.setuptools.packages.find]
 where = ["src"]
