@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Mapping, Sequence
 from urllib.error import HTTPError, URLError
@@ -17,6 +18,16 @@ class ProviderError(RuntimeError):
     """An inference request failed; this is not an invalid model action."""
 
 
+class ModelIdentityMismatch(ProviderError):
+    """The response came from a model or provider other than the pinned one."""
+
+    failure_kind = "model_mismatch"
+
+    def __init__(self, message: str, *, completion: "Completion | None" = None) -> None:
+        super().__init__(message)
+        self.completion = completion
+
+
 @dataclass(frozen=True)
 class Completion:
     text: str
@@ -26,6 +37,11 @@ class Completion:
     reasoning: str | None = None
     reasoning_details: tuple[Mapping[str, object], ...] = ()
     request_id: str | None = None
+    provider: str | None = None
+
+
+def _provider_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", name.split("/", 1)[0].lower())
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -40,8 +56,10 @@ class ChatCompletionProvider:
     base_url: str = OPENROUTER_BASE_URL
     timeout: float = 60.0
     max_tokens: int = 1024
-    temperature: float = 0.0
+    temperature: float | None = 0.0
     include_reasoning: bool = False
+    provider_order: str | None = None
+    expected_models: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         url = urlsplit(self.base_url)
@@ -59,8 +77,17 @@ class ChatCompletionProvider:
             raise ValueError("Timeout must be finite and positive")
         if self.max_tokens < 1:
             raise ValueError("max_tokens must be positive")
-        if not math.isfinite(self.temperature) or not 0 <= self.temperature <= 2:
+        if self.temperature is not None and (
+            not math.isfinite(self.temperature) or not 0 <= self.temperature <= 2
+        ):
             raise ValueError("Temperature must be between 0 and 2")
+        if self.provider_order is not None:
+            if url.hostname != "openrouter.ai":
+                raise ValueError("Provider pinning requires the OpenRouter endpoint")
+            if not _provider_key(self.provider_order):
+                raise ValueError("Provider pin must be an OpenRouter provider slug")
+        if any(not model.strip() for model in self.expected_models):
+            raise ValueError("Expected model IDs must be nonempty")
 
     def __call__(
         self,
@@ -127,7 +154,10 @@ class ChatCompletionProvider:
             request_id = payload.get("id")
             if request_id is not None and not isinstance(request_id, str):
                 raise TypeError
-            return Completion(
+            served_by = payload.get("provider")
+            if served_by is not None and not isinstance(served_by, str):
+                raise TypeError
+            completion = Completion(
                 content,
                 payload.get("model", self.model),
                 choice.get("finish_reason"),
@@ -135,11 +165,30 @@ class ChatCompletionProvider:
                 reasoning,
                 tuple(details),
                 request_id,
+                served_by,
             )
         except (KeyError, IndexError, TypeError, AttributeError):
             raise ProviderError(
                 "Inference response has no valid chat completion"
             ) from None
+        self._check_identity(completion)
+        return completion
+
+    def _check_identity(self, completion: Completion) -> None:
+        """Refuse output from anything other than the frozen model and provider."""
+        if self.expected_models and completion.model not in self.expected_models:
+            raise ModelIdentityMismatch(
+                f"Returned model {completion.model!r} is not one of {list(self.expected_models)}",
+                completion=completion,
+            )
+        if self.provider_order is not None and (
+            completion.provider is None
+            or _provider_key(completion.provider) != _provider_key(self.provider_order)
+        ):
+            raise ModelIdentityMismatch(
+                f"Returned provider {completion.provider!r} does not match pin {self.provider_order!r}",
+                completion=completion,
+            )
 
     def request_payload(
         self,
@@ -153,12 +202,18 @@ class ChatCompletionProvider:
             "messages": list(messages),
             "stream": False,
             "max_tokens": self.max_tokens,
-            "temperature": self.temperature,
         }
+        if self.temperature is not None:
+            body["temperature"] = self.temperature
         if self.include_reasoning:
             body["reasoning"] = {"enabled": True, "exclude": False}
+        routing: dict[str, object] = {}
+        if self.provider_order is not None:
+            routing.update(order=[self.provider_order], allow_fallbacks=False)
         if response_format is not None:
             body["response_format"] = dict(response_format)
             if urlsplit(self.base_url).hostname == "openrouter.ai":
-                body["provider"] = {"require_parameters": True}
+                routing["require_parameters"] = True
+        if routing:
+            body["provider"] = routing
         return body
