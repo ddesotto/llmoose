@@ -17,6 +17,8 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 class ProviderError(RuntimeError):
     """An inference request failed; this is not an invalid model action."""
 
+    failure_kind = "provider_error"
+
 
 class ModelIdentityMismatch(ProviderError):
     """The response came from a model or provider other than the pinned one."""

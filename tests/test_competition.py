@@ -15,6 +15,7 @@ from llmoose.benchmark.competition import (
 )
 from llmoose.benchmark.contract import fingerprint, load_data
 from llmoose.cli import play_command
+from llmoose.simulation.failures import PAUSE_EXIT_CODE
 from llmoose.simulation.validation import validate_run
 
 
@@ -153,13 +154,17 @@ def test_planned_game_runs_with_pins_and_resumes_with_them(tmp_path, monkeypatch
     }
 
 
-def test_identity_mismatch_stops_the_game_as_a_provider_error(tmp_path, monkeypatch, manifest):
+def test_identity_mismatch_pauses_the_game_as_model_mismatch(tmp_path, monkeypatch, manifest):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-secret")
     monkeypatch.setattr("llmoose.agents.providers.build_opener",
                         lambda *_: _fake_openrouter(manifest, [], wrong_provider=True)())
     run = tmp_path / "run"
-    with pytest.raises(SystemExit):
-        play_command(play_args(manifest, _smoke_job(manifest), str(run)))
+    assert play_command(play_args(manifest, _smoke_job(manifest), str(run))) == PAUSE_EXIT_CODE
     records = [json.loads(line) for line in (run / "decisions.jsonl").read_text().splitlines()]
     assert records[-1]["status"] == "provider_error"
     assert "does not match pin" in records[-1]["error"]
+    # The rejected response was billed: its identity and usage are kept.
+    assert records[-1]["model"] in {m for x in manifest["models"] for m in x["accepted_response_models"]}
+    assert "usage" in records[-1]
+    pause = json.loads((run / "pause.json").read_text())
+    assert pause["failure_kind"] == "model_mismatch"

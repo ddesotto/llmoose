@@ -30,6 +30,14 @@ AttemptStartLogger = Callable[
 class InvalidModelAction(RuntimeError):
     """The model exhausted its allowed attempts without a legal answer."""
 
+    failure_kind = "invalid_output"
+
+    def __init__(self, message: str, *, seat: int | None = None, truncated: bool = False) -> None:
+        super().__init__(message)
+        self.seat = seat
+        if truncated:
+            self.failure_kind = "truncated"
+
 
 @dataclass
 class PolicyTelemetry:
@@ -184,6 +192,7 @@ class StructuredLLMPolicy:
             if self.prompt_version >= 5 and self.response_mode == "strict" else None
         )
         transport_options = {"response_format": response_format} if response_format else {}
+        finish_reason = None
         for attempt in range(self.max_retries + 1):
             self.telemetry.requests += 1
             if self.on_attempt_start is not None:
@@ -210,12 +219,20 @@ class StructuredLLMPolicy:
                 )
                 raise
             except ProviderError as exc:
+                exc.seat = int(observation.seat)
                 self.telemetry.provider_errors += 1
+                # A rejected but billed response still carries usage to account for.
+                billed = getattr(exc, "completion", None)
+                extra = {} if billed is None else {
+                    "model": billed.model, "finish_reason": billed.finish_reason,
+                    "usage": dict(billed.usage), "provider_request_id": billed.request_id,
+                }
                 record(
                     status="provider_error",
                     error=str(exc),
                     attempt=attempt + 1,
                     latency_seconds=perf_counter() - started,
+                    **extra,
                 )
                 raise
             details = {
@@ -230,6 +247,7 @@ class StructuredLLMPolicy:
                 "usage": dict(completion.usage),
                 "attempt": attempt + 1,
             }
+            finish_reason = completion.finish_reason
             try:
                 chosen_id, normalized = parse_response(
                     completion.text, legal_ids, prompt_version=self.prompt_version,
@@ -259,7 +277,9 @@ class StructuredLLMPolicy:
                 return self.codec.decode(chosen_id)
         if not self.fallback_on_invalid:
             raise InvalidModelAction(
-                "Model did not produce a legal action; strict mode stopped the match"
+                "Model did not produce a legal action; strict mode stopped the match",
+                seat=int(observation.seat),
+                truncated=finish_reason == "length",
             )
         action = ConservativePolicy(self.codec).act(observation)
         self.telemetry.fallbacks += 1

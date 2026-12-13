@@ -28,9 +28,10 @@ from llmoose.game.engine import apply_action
 from llmoose.game.state import SEATS, Seat, new_game, team_for
 from llmoose.observations.core import observe
 from llmoose.rules.ruleset import FEDERATION_RULESET_ID, RULESET_IDS, Ruleset
+from llmoose.simulation.failures import PAUSE_EXIT_CODE, PAUSE_KINDS, classify
 from llmoose.simulation.match import run_match
 from llmoose.simulation.reporting import DecisionReporter, llm_summary, match_summary
-from llmoose.simulation.runs import RunRecorder
+from llmoose.simulation.runs import PAUSE_FILE, RunRecorder
 from llmoose.simulation.terminal import TerminalSpectator
 from llmoose.simulation.traces import save_trace, trace_from_match
 from llmoose.simulation.validation import (
@@ -40,6 +41,21 @@ from llmoose.simulation.validation import (
     trim_torn_decision_log,
     trim_torn_journal,
 )
+
+
+def _needs_recovery(pending: Sequence[dict]) -> bool:
+    """A started attempt with unknown or non-retryable outcome must not be reissued."""
+    started = {
+        row["payload"]["attempt_id"] for row in pending if row["record_type"] == "attempt_started"
+    }
+    finished = {
+        row["payload"]["attempt_id"]: row["payload"]["status"]
+        for row in pending if row["record_type"] == "attempt_finished"
+    }
+    return any(
+        finished.get(attempt_id) not in {"provider_error", "interrupted"}
+        for attempt_id in started
+    )
 
 
 def play_command(argv: Optional[Sequence[str]] = None) -> int:
@@ -166,6 +182,7 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         args.trace = str(directory / "match.json")
         if providers:
             args.llm_log = str(directory / "decisions.jsonl")
+        (directory / PAUSE_FILE).unlink(missing_ok=True)
         trim_torn_journal(directory, prefix)
         reconcile_move_log(directory, prefix)
         trim_torn_decision_log(directory)
@@ -222,12 +239,19 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         response_mode=args.llm_response_mode,
     )
     if prefix is not None:
+        pending_rows = [
+            row for row in prefix.records
+            if prefix.pending_decision_id is not None
+            and row.get("decision_id") == prefix.pending_decision_id
+        ]
+        # The pending decision will be asked again: it is already counted once.
         pending_without_attempt = (
             prefix.pending_decision_id is not None
+            and not _needs_recovery(pending_rows)
             and not any(
-                row.get("decision_id") == prefix.pending_decision_id
-                and row["record_type"] in {"attempt_started", "decision_resolved"}
-                for row in prefix.records
+                row["record_type"] == "decision_resolved"
+                or (row["record_type"] == "attempt_finished" and row["payload"]["status"] == "chosen")
+                for row in pending_rows
             )
         )
         for row in prefix.records:
@@ -331,7 +355,7 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
                             raise RuntimeError("Pending random choice differs from recorded selection")
                 elif choices:
                     action = ActionCodec(ruleset.target_score).decode(choices[-1]["chosen_id"])
-                elif any(row["record_type"] == "attempt_started" for row in pending):
+                elif _needs_recovery(pending):
                     actor = initial_state.current_seat
                     action = ConservativePolicy(ActionCodec(ruleset.target_score)).act(
                         observe(initial_state, actor, ActionCodec(ruleset.target_score))
@@ -395,6 +419,10 @@ def _play_with_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         print("\nStopped before match completion.")
         return 130
     except (RuntimeError, OSError) as exc:
+        kind, _ = classify(exc)
+        if kind in PAUSE_KINDS:
+            print(f"Match paused ({kind}): {exc}", file=sys.stderr)
+            return PAUSE_EXIT_CODE
         parser.exit(1, f"Match stopped: {exc}\n")
     finally:
         summary = llm_summary(policies.values())
