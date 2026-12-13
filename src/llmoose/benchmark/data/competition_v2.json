@@ -72,7 +72,7 @@
         "deepseek/deepseek-v4.1-flash-1017",
         "deepseek/deepseek-v4.1-flash-20261017"
       ],
-      "provider": "deepseek",
+      "provider": "deepinfra/fp8",
       "temperature": 1.0,
       "temperature_note": "model card recommends temperature 1.0, top_p 1.0 (hf deepseek-ai/DeepSeek-V4.1-Flash-1017)",
       "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage"
@@ -96,7 +96,7 @@
         "google/gemma-4-26b-a4b-it",
         "google/gemma-4-26b-a4b-it-20260403"
       ],
-      "provider": "google-vertex/global",
+      "provider": "coreweave/bf16",
       "temperature": 1.0,
       "temperature_note": "generation_config.json temperature 1.0 with top_p 0.95, top_k 64 (hf google/gemma-4-26B-A4B-it); only temperature is sent",
       "reasoning": "declared budget: OpenRouter reasoning.max_tokens 8000; providers may apply it as an effort level, hidden tokens are reported in usage"

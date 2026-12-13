@@ -17,7 +17,7 @@ from llmoose.rules.ruleset import RULESET_IDS
 # Each published competition is frozen: a version maps to its manifest and hash.
 COMPETITIONS = {
     "v1": ("competition_v1.json", "6f410e4ccb58a213804194ea37f46de30f38ecd08de34ff9f335d54887569374"),
-    "v2": ("competition_v2.json", "7e83176331f08b4b0c611e867eb7ef3da590641625056c3aaafb73a93c1dc71e"),
+    "v2": ("competition_v2.json", "e848b3ee1afd39f7ad8e8996d8010260e1715054301cfe80aeedd6e3fa8a852f"),
 }
 DEFAULT_COMPETITION = "v1"
 MANIFEST_FILE, FROZEN_SHA256 = COMPETITIONS[DEFAULT_COMPETITION]
