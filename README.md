@@ -499,20 +499,33 @@ grading, and disjoint training/development/test deal allocations. Start with
 
 ## Public replay site
 
-`site/` holds a static replay viewer and results page. The build plays the replay
-games with the engine and writes `dist/`; Cloudflare Workers serves it as static
-assets (`wrangler.jsonc`). No server code runs and no model is called.
+`site/` holds a static results page and replay viewer for the competition pilot.
+Its data is a committed public export in `site/data/pilot-v1/`: the leaderboard,
+protocol and limitations (`results.json`), plus one spectator replay per game with
+each model's returned reasoning text. Regenerate it from the private track:
+
+```bash
+uv run --frozen llmoose-export-public \
+  runs/competitions/moosebench-competition-v1/publication site/data/pilot-v1 \
+  --source-tag bench-pilot-v1
+```
+
+The export validates every run, checks each report hash against the leaderboard,
+and replays each game through the engine. It copies an allow-list only: no prompts,
+provider request IDs, raw records or local paths. The build writes `dist/`;
+Cloudflare Workers serves it as static assets (`wrangler.jsonc`). No server code
+runs and no model is called.
 
 ```bash
 uv run --frozen python scripts/build_site.py
-npx wrangler@4 dev       # http://127.0.0.1:8787/game/
+npx wrangler@4 dev       # http://127.0.0.1:8787/
 npx wrangler@4 deploy
 ```
 
 Cloudflare Workers Builds deploys `main` and gives pull requests a preview URL.
 Its build command needs no packages: `PYTHONPATH=src python3 scripts/build_site.py`.
 Everything in `dist/` is public. The build copies only the page shell, its assets,
-and `replays.json`; keep private runs out of `scripts/build_replays.py`.
+and `site/data/`.
 
 # References
 - [RLCard](https://github.com/datamllab/rlcard),

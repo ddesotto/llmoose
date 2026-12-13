@@ -79,9 +79,9 @@ with `llmoose-competition [--plan smoke|publication] [--check-catalog]`. See
 status, and restarting the queue reuses validated work without duplicating scores.
 Built: `llmoose-queue --track smoke|publication` (see BENCHMARK_PROTOCOL.md).
 Environment stops (provider error, budget, model mismatch, Ctrl-C) pause a game;
-rerunning resumes it. Smoke passed 6/6 after adding a reasoning budget. The 30-game
-pilot runs from tag `bench-pilot-v1` in a separate worktree. Remaining: finish the
-pilot, resume any paused games, and confirm a final rerun sends no requests.
+rerunning resumes it. Smoke passed 6/6 after adding a reasoning budget.
+**Done:** the 30-game pilot ran from tag `bench-pilot-v1`: 30/30 scored, no failures,
+1,619 requests, $3.76 reported. A final rerun sent no requests (2026-12-13).
 
 ### TASK-06 — Build the results table
 
@@ -107,18 +107,22 @@ observed wins, incomplete coverage, and statistical uncertainty.
 
 ### TASK-17 — Publish the first result
 
-- [ ] Publish a simple static table or README with protocol, date, exact model
+- [x] Publish a simple static table or README with protocol, date, exact model
       identities, source revision/hash, sample counts, limitations, and selected replays.
       A custom website is optional; do not make it the publication blocker.
-- [ ] Label it **provisional / pilot**. A handful of seeds supports an initial
+- [x] Label it **provisional / pilot**. A handful of seeds supports an initial
       observation, not a definitive model ranking or a claim of expert Mus play.
-- [ ] Export a public view of selected evidence. Keep raw private run directories
+- [x] Export a public view of selected evidence. Keep raw private run directories
       separate from public pages and from player inputs.
 - [ ] Track authored learning guides in Git; `docs/` is currently ignored despite
       README links. Decide separately whether generated HTML belongs in Git.
 
 **Done when:** someone can read the results, understand the experiment, and inspect
 representative games without needing the private local workspace.
+
+**Built:** `llmoose-export-public` writes an allow-listed export to `site/data/pilot-v1/`
+(results, protocol, limitations, and all 30 replays with returned reasoning text);
+the static site's Results page reads it. Remaining: the `docs/` decision.
 
 ## Overnight and next: more evidence and a viewer
 

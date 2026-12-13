@@ -81,7 +81,7 @@ function callText(label) {
     default: return label;
   }
 }
-const teamName = team => team === game.candidate_team ? data.candidate : data.opponent;
+const teamName = team => game.names[team];
 const teamTag = team => team === 0 ? 'N/S' : 'E/W';
 const cardName = token => { const [rank, suit] = token.split(':'); return `${FIGURE[rank] || rank} of ${SUIT[suit] || suit}`; };
 function sentence(e) {
@@ -156,7 +156,9 @@ const roomHTML = (side, table, under, log) => `<div class="room"><aside class="s
 function logHeadHTML(f, index, names) {
   const lines = f.events.map(sentence).filter(Boolean).map(s => typeof s === 'string' ? { cls: '', text: s } : s);
   const note = f.note;
-  const quote = note ? `<blockquote class="quote ${note.status}"><span class="eyebrow">${esc(note.model || 'model')}${note.latency ? ` · ${note.latency}s` : ''}${note.status && note.status !== 'chosen' ? ` · ${esc(note.status.replace('_', ' '))}` : ''}</span>${note.text ? `<p>${esc(note.text)}</p>` : ''}${note.error && !note.text ? `<p>${esc(note.error)}</p>` : ''}</blockquote>` : '';
+  let quote = '';
+  if (note && note.status === 'forced') quote = '<blockquote class="quote forced"><span class="eyebrow">Only one legal move · no model call</span></blockquote>';
+  else if (note) quote = `<blockquote class="quote ${note.status}"><span class="eyebrow">${esc(note.model || 'model')}${note.latency ? ` · ${note.latency}s` : ''}${note.status && note.status !== 'chosen' ? ` · ${esc(note.status.replace('_', ' '))}` : note.text ? ' · reasoning' : ' · no reasoning returned'}</span>${note.text ? `<p>${esc(note.text)}</p>` : ''}${note.error && !note.text ? `<p>${esc(note.error)}</p>` : ''}</blockquote>`;
   return `<div class="log-head">
       <div class="eyebrow">${index ? `${SEATS[f.actor]} · ${esc(names[f.actor])}` : 'Opening'}</div>
       <div class="call">${index ? esc(callText(f.action)) : 'Cards dealt'}</div>
@@ -172,16 +174,16 @@ function scrollFeed() {
 // --- game room ------------------------------------------------------------
 function renderGame() {
   const f = game.frames[step], last = game.frames.length - 1, names = [0, 1, 2, 3].map(i => teamName(i % 2));
-  document.title = `Seed ${game.seed} · llmoose`;
-  const side = `${scoreHTML(f, data.target)}
-    <div class="picker"><label class="eyebrow" for="match">Match · ${esc(data.candidate)} sits</label>
-      <select id="match">${data.games.map(g => `<option value="${g.id}" ${g.id === game.id ? 'selected' : ''}>Seed ${g.seed} · ${teamTag(g.candidate_team)}</option>`).join('')}</select></div>`;
+  document.title = `${game.names[0]} vs ${game.names[1]} · seed ${game.seed} · llmoose`;
+  const side = `${scoreHTML(f, game.target)}
+    <div class="picker"><label class="eyebrow" for="match">Match · N/S vs E/W</label>
+      <select id="match">${data.games.map(g => `<option value="${g.id}" ${g.id === game.id ? 'selected' : ''}>${esc(g.names[0])} vs ${esc(g.names[1])} · seed ${g.seed}</option>`).join('')}</select></div>`;
   const under = `<div class="panel transport">
       <button class="btn" id="previous" aria-label="Previous" ${step === 0 ? 'disabled' : ''}>${TRI(-1)}</button><button class="btn act" id="play">${timer ? 'Pause' : step === last ? 'Replay' : 'Play'}</button><button class="btn" id="next" aria-label="Next" ${step === last ? 'disabled' : ''}>${TRI(1)}</button>
       <input id="scrub" type="range" min="0" max="${last}" value="${step}" aria-label="Replay position">
       <span class="pos">${step} / ${last}</span><button class="btn quiet" id="speed" aria-label="Playback speed">${SPEEDS.find(s => s[0] === speed)[1]}</button>
     </div>
-    <details class="legend"><summary>How to read the table</summary><p>Spectator replay of a recorded baseline game, all four hands open. Mano speaks first, Dealer dealt. The gold plaque is the seat to act next. Each frame shows the table after the selected decision. Five stones make one amarraco.</p></details>`;
+    <details class="legend"><summary>How to read the table</summary><p>Spectator replay of a recorded pilot game, all four hands open. Each model saw only its own seat's cards. The quote under each move is the reasoning text the provider returned. Mano speaks first, Dealer dealt. The gold plaque is the seat to act next. Each frame shows the table after the selected decision. Five stones make one amarraco.</p></details>`;
   app.innerHTML = roomHTML(side, tableHTML(f, { names, speaking: step > 0, you: null, selectable: null, selected: new Set() }), under, logHeadHTML(f, step, names) + feedHTML(game.frames, step));
   document.querySelector('#match').onchange = e => selectGame(e.target.value);
   document.querySelector('#previous').onclick = () => { stop(); go(step - 1); };
@@ -196,27 +198,67 @@ function stop() { clearInterval(timer); timer = null; }
 function syncUrl() { history.replaceState(null, '', `/game/?id=${encodeURIComponent(game.id)}${step ? `&step=${step}` : ''}`); }
 function go(index) { step = Math.max(0, Math.min(game.frames.length - 1, index)); if (step === game.frames.length - 1) stop(); syncUrl(); renderGame(); }
 function play() { if (timer) { stop(); renderGame(); return; } if (step === game.frames.length - 1) step = 0; timer = setInterval(() => go(step + 1), speed); renderGame(); }
-function selectGame(id) { stop(); game = data.games.find(g => g.id === id) || data.games[0]; step = 0; syncUrl(); renderGame(); }
+const DATA = '/data/pilot-v1';
+const games = new Map();
+async function loadGame(id) {
+  if (!games.has(id)) {
+    const r = await fetch(`${DATA}/games/${encodeURIComponent(id)}.json`);
+    if (!r.ok) throw new Error('Could not load this game');
+    games.set(id, await r.json());
+  }
+  return games.get(id);
+}
+function selectGame(id) { stop(); loadGame(id).then(g => { game = g; step = 0; syncUrl(); renderGame(); }).catch(fail); }
 
 // --- results ----------------------------------------------------------------
+const pct = x => x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`;
+const ci = c => c ? `${pct(c[0])}–${pct(c[1])}` : '—';
+const rankText = r => !r ? '—' : r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`;
+const money = x => `$${x < 1 ? x.toFixed(3) : x.toFixed(2)}`;
+const kilo = x => x >= 1e6 ? `${(x / 1e6).toFixed(1)}M` : `${Math.round(x / 1e3)}k`;
 function renderBenchmark() {
   document.title = 'Results · llmoose';
-  const n = data.games.length, wins = data.games.filter(g => g.winner === g.candidate_team).length;
-  const actions = Math.round(data.games.reduce((sum, g) => sum + g.actions, 0) / n);
-  app.innerHTML = `<div class="results-head">
-    <div><h1>${esc(data.candidate)} vs ${esc(data.opponent)}</h1><p class="mute">${n / 2} seeds, both partnerships each. First to ${data.target}, about ${actions} decisions a game.</p></div>
-    <div class="panel gold stat"><div class="eyebrow">${esc(data.candidate)} wins</div><strong>${Math.round(wins / n * 100)}<small>%</small></strong><div class="sub">${wins} of ${n} games</div></div>
+  const c = data.competition, s = data.settings || c.settings, models = data.models, names = models.map(m => m.name);
+  const cell = (a, b) => data.matrix.find(x => x.model === a && x.opponent === b);
+  const leader = models[0];
+  const scored = models.reduce((n, m) => n + m.games.scored, 0) / 2, planned = models.reduce((n, m) => n + m.games.planned, 0) / 2;
+  app.innerHTML = `<p class="banner">${data.banners.map(esc).join(' · ')}</p>
+  <div class="results-head">
+    <div><h1>Mus partnership pilot</h1><p class="mute">${models.length} models, every pair on ${c.seeds.length} seeds in both seatings. First to ${c.target_score}, ${scored} of ${planned} games scored. Run ${esc(data.generated_at.slice(0, 10))}.</p></div>
+    <div class="panel gold stat"><div class="eyebrow">Leads the pilot</div><strong>${pct(leader.score)}</strong><div class="sub">${esc(leader.name)} · 95% CI ${ci(leader.score_95ci)}</div></div>
   </div>
-  <div class="panel flush scroll"><table><thead><tr><th>Seed</th><th>${esc(data.candidate)} sits</th><th>N/S : E/W</th><th>Winner</th><th>Decisions</th><th></th></tr></thead><tbody>${data.games.map(g => `<tr><td>${g.seed}</td><td><span class="chip ${g.candidate_team ? 'ew' : 'ns'}">${teamTag(g.candidate_team)}</span></td><td>${g.scores.join(' : ')}</td><td><span class="chip ${g.winner ? 'ew' : 'ns'}">${teamTag(g.winner)} ${esc(g.winner === g.candidate_team ? data.candidate : data.opponent)}</span></td><td>${g.actions}</td><td><a class="watch" href="/game/?id=${g.id}">Watch</a></td></tr>`).join('')}</tbody></table></div>
-  <details class="legend"><summary>About this suite</summary><p>${esc(data.description)} Ruleset ${esc(data.ruleset)}. Eight games is a smoke test, not a ranking. No model calls, tokens, or costs are measured here. <a href="/assets/replays.json">Replay data (JSON)</a>.</p></details>`;
+  <h2>Leaderboard</h2>
+  <div class="panel flush scroll"><table><thead><tr><th>Rank</th><th>Model</th><th>Score</th><th>95% CI</th><th>Games</th><th>Invalid</th><th>Avg latency</th><th>Tokens in / out</th><th>Cost</th></tr></thead><tbody>${models.map(m => `<tr><td>${rankText(m.rank)}</td><td><b>${esc(m.name)}</b><br><small class="mute">${esc(m.model)} · ${esc(m.provider)} · temp ${m.temperature ?? 'default'}</small></td><td>${pct(m.score)}</td><td>${ci(m.score_95ci)}</td><td>${m.games.scored} / ${m.games.planned}</td><td>${m.invalid_outputs}</td><td>${m.mean_request_seconds}s</td><td>${kilo(m.tokens.prompt)} / ${kilo(m.tokens.completion)}</td><td>${money(m.cost_usd)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="mute small">Score is the mean win rate against the same opponents, counted over complete mirrored seed pairs. Shared ranks mean the 95% intervals overlap too much to order them.</p>
+  <h2>Head to head</h2>
+  <div class="panel flush scroll"><table class="matrix"><thead><tr><th>Row beats column</th>${names.map(n => `<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${names.map(a => `<tr><th>${esc(a)}</th>${names.map(b => { if (a === b) return '<td class="mute">—</td>'; const x = cell(a, b); return x ? `<td>${pct(x.win_rate)}<br><small class="mute">${ci(x.win_rate_95ci)} · ${x.complete_pairs}/${x.planned_pairs} pairs</small></td>` : '<td class="mute">n/a</td>'; }).join('')}</tr>`).join('')}</tbody></table></div>
+  <h2>Every game</h2>
+  <div class="panel flush scroll"><table><thead><tr><th>Seed</th><th>N/S</th><th>E/W</th><th>Score</th><th>Winner</th><th>Moves</th><th></th></tr></thead><tbody>${data.games.map(g => `<tr><td>${g.seed}</td><td><span class="chip ns">${esc(g.names[0])}</span></td><td><span class="chip ew">${esc(g.names[1])}</span></td><td>${g.scores.join(' : ')}</td><td>${esc(g.names[g.winner])}${g.result !== 'natural' ? ` <small class="mute">(${esc(g.failure_kind || g.result)})</small>` : ''}</td><td>${g.actions} <small class="mute">(${g.model_decisions} chosen)</small></td><td><a class="watch" href="/game/?id=${encodeURIComponent(g.id)}">Watch</a></td></tr>`).join('')}</tbody></table></div>
+  <h2>Protocol and limits</h2>
+  <div class="panel prose">
+    <p>${esc(c.measures)}</p>
+    <ul>
+      <li>${esc(c.format.partnership)}</li>
+      <li>${esc(c.format.pairings)} Seeds ${c.seeds.join(', ')}; dealer fixed at ${esc(c.format.initial_dealer)}.</li>
+      <li>Ruleset <code>${esc(s.ruleset)}</code>, prompt v${s.prompt_version}, max ${s.max_tokens} output tokens with a declared ${s.reasoning_max_tokens}-token reasoning budget, ${s.timeout_seconds}s timeout. ${esc(s.sampling_policy)}</li>
+      <li>Invalid or truncated output forfeits the game; provider errors and interruptions exclude it without inventing a winner.</li>
+      <li>${data.spend.requests} requests, ${money(data.spend.reported_cost_usd)} reported cost in total.</li>
+    </ul>
+    <h3>Limitations</h3>
+    <ul>${data.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+    <p class="mute small">Competition <code>${esc(c.id)}</code> (${esc(c.sha256.slice(0, 12))}), source commit <a href="https://github.com/ddesotto/llmoose/tree/${esc(data.source.tag || data.source.commit)}"><code>${esc(data.source.commit.slice(0, 12))}</code></a>${data.source.tag ? ` (tag ${esc(data.source.tag)})` : ''}. Data: <a href="${DATA}/results.json">results.json</a>.</p>
+  </div>`;
 }
+function fail(error) { app.innerHTML = `<div class="panel"><h1>The table could not load.</h1><p class="mute">${esc(error.message)}</p><br><button class="btn" onclick="location.reload()">Try again</button></div>`; }
 
 installSprites();
-fetch('/assets/replays.json').then(r => { if (!r.ok) throw new Error('Could not load replay data'); return r.json(); }).then(value => {
+fetch(`${DATA}/results.json`).then(r => { if (!r.ok) throw new Error('Could not load results'); return r.json(); }).then(async value => {
   data = value;
   const benchmark = location.pathname.startsWith('/benchmark');
   document.querySelector(`nav a[href="/${benchmark ? 'benchmark' : 'game'}/"]`).classList.add('active');
-  if (benchmark) renderBenchmark();
-  else { const q = new URLSearchParams(location.search); game = data.games.find(g => g.id === q.get('id')) || data.games[0]; step = Math.max(0, Math.min(game.frames.length - 1, Number(q.get('step')) || 0)); renderGame(); }
-}).catch(error => { app.innerHTML = `<div class="panel"><h1>The table could not load.</h1><p class="mute">${esc(error.message)}</p><br><button class="btn" onclick="location.reload()">Try again</button></div>`; });
+  if (benchmark) { renderBenchmark(); return; }
+  const q = new URLSearchParams(location.search), id = data.games.some(g => g.id === q.get('id')) ? q.get('id') : data.games[0].id;
+  game = await loadGame(id);
+  step = Math.max(0, Math.min(game.frames.length - 1, Number(q.get('step')) || 0)); renderGame();
+}).catch(fail);
 window.addEventListener('pagehide', stop);
