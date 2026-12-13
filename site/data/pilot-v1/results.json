@@ -1,6 +1,6 @@
 {
  "schema": "llmoose.public-results",
- "version": 1,
+ "version": 2,
  "banners": [
   "PROVISIONAL / PILOT \u2014 small samples; not a definitive model ranking"
  ],
@@ -96,7 +96,19 @@
     "reasoning": 78554
    },
    "cost_usd": 2.4648,
-   "cost_coverage": 1.0
+   "cost_coverage": 1.0,
+   "cost_per_game_usd": 0.1232,
+   "wins": 15,
+   "losses": 5,
+   "aa_index": {
+    "value": 38,
+    "effort": "medium",
+    "headline": 51,
+    "headline_effort": "max",
+    "flags": [
+     "reasoning setting changed since the snapshot; effort may not match"
+    ]
+   }
   },
   {
    "name": "inkling-2-small",
@@ -137,7 +149,19 @@
     "reasoning": 291401
    },
    "cost_usd": 1.0605,
-   "cost_coverage": 1.0
+   "cost_coverage": 1.0,
+   "cost_per_game_usd": 0.053,
+   "wins": 10,
+   "losses": 10,
+   "aa_index": {
+    "value": 31,
+    "effort": "default",
+    "headline": 31,
+    "headline_effort": "default",
+    "flags": [
+     "reasoning setting changed since the snapshot; effort may not match"
+    ]
+   }
   },
   {
    "name": "minimax-m3.1-flash",
@@ -178,7 +202,19 @@
     "reasoning": 98868
    },
    "cost_usd": 0.2378,
-   "cost_coverage": 1.0
+   "cost_coverage": 1.0,
+   "cost_per_game_usd": 0.0119,
+   "wins": 5,
+   "losses": 15,
+   "aa_index": {
+    "value": 29,
+    "effort": "default (max)",
+    "headline": 29,
+    "headline_effort": "default (max)",
+    "flags": [
+     "reasoning setting changed since the snapshot; effort may not match"
+    ]
+   }
   }
  ],
  "matrix": [
@@ -192,7 +228,10 @@
    ],
    "complete_pairs": 5,
    "planned_pairs": 5,
-   "mean_stone_margin": 8.9
+   "mean_stone_margin": 8.9,
+   "wins": 7,
+   "losses": 3,
+   "games": 10
   },
   {
    "model": "gpt-6.1-terra",
@@ -204,7 +243,10 @@
    ],
    "complete_pairs": 5,
    "planned_pairs": 5,
-   "mean_stone_margin": 10.6
+   "mean_stone_margin": 10.6,
+   "wins": 8,
+   "losses": 2,
+   "games": 10
   },
   {
    "model": "inkling-2-small",
@@ -216,7 +258,10 @@
    ],
    "complete_pairs": 5,
    "planned_pairs": 5,
-   "mean_stone_margin": 16.4
+   "mean_stone_margin": 16.4,
+   "wins": 7,
+   "losses": 3,
+   "games": 10
   },
   {
    "model": "inkling-2-small",
@@ -228,7 +273,10 @@
    ],
    "complete_pairs": 5,
    "planned_pairs": 5,
-   "mean_stone_margin": -8.9
+   "mean_stone_margin": -8.9,
+   "wins": 3,
+   "losses": 7,
+   "games": 10
   },
   {
    "model": "minimax-m3.1-flash",
@@ -240,7 +288,10 @@
    ],
    "complete_pairs": 5,
    "planned_pairs": 5,
-   "mean_stone_margin": -16.4
+   "mean_stone_margin": -16.4,
+   "wins": 3,
+   "losses": 7,
+   "games": 10
   },
   {
    "model": "minimax-m3.1-flash",
@@ -252,7 +303,10 @@
    ],
    "complete_pairs": 5,
    "planned_pairs": 5,
-   "mean_stone_margin": -10.6
+   "mean_stone_margin": -10.6,
+   "wins": 2,
+   "losses": 8,
+   "games": 10
   }
  ],
  "differences": [
@@ -263,7 +317,8 @@
    "ci": [
     -0.050000000000000044,
     0.55
-   ]
+   ],
+   "separable": false
   },
   {
    "model": "gpt-6.1-terra",
@@ -272,7 +327,8 @@
    "ci": [
     0.19999999999999996,
     0.8
-   ]
+   ],
+   "separable": true
   },
   {
    "model": "inkling-2-small",
@@ -281,7 +337,8 @@
    "ci": [
     0.04999999999999999,
     0.45
-   ]
+   ],
+   "separable": true
   }
  ],
  "spend": {
@@ -315,7 +372,14 @@
    "actions": 29,
    "model_decisions": 21,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 1,
+   "margin": 40,
+   "tags": [
+    "ordago",
+    "blowout"
+   ],
+   "mirror": "2000-gpt-6.1-terra-vs-inkling-2-small"
   },
   {
    "id": "2000-gpt-6.1-terra-vs-inkling-2-small",
@@ -332,7 +396,11 @@
    "actions": 123,
    "model_decisions": 67,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 7,
+   "margin": 21,
+   "tags": [],
+   "mirror": "2000-inkling-2-small-vs-gpt-6.1-terra"
   },
   {
    "id": "2001-inkling-2-small-vs-gpt-6.1-terra",
@@ -349,7 +417,11 @@
    "actions": 116,
    "model_decisions": 68,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 6,
+   "margin": 21,
+   "tags": [],
+   "mirror": "2001-gpt-6.1-terra-vs-inkling-2-small"
   },
   {
    "id": "2001-gpt-6.1-terra-vs-inkling-2-small",
@@ -366,7 +438,11 @@
    "actions": 112,
    "model_decisions": 64,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 6,
+   "margin": 28,
+   "tags": [],
+   "mirror": "2001-inkling-2-small-vs-gpt-6.1-terra"
   },
   {
    "id": "2002-inkling-2-small-vs-gpt-6.1-terra",
@@ -383,7 +459,11 @@
    "actions": 102,
    "model_decisions": 62,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 5,
+   "margin": 16,
+   "tags": [],
+   "mirror": "2002-gpt-6.1-terra-vs-inkling-2-small"
   },
   {
    "id": "2002-gpt-6.1-terra-vs-inkling-2-small",
@@ -400,7 +480,14 @@
    "actions": 116,
    "model_decisions": 76,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 6,
+   "margin": 3,
+   "tags": [
+    "close",
+    "ordago"
+   ],
+   "mirror": "2002-inkling-2-small-vs-gpt-6.1-terra"
   },
   {
    "id": "2003-inkling-2-small-vs-gpt-6.1-terra",
@@ -417,7 +504,13 @@
    "actions": 128,
    "model_decisions": 88,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 6,
+   "margin": 19,
+   "tags": [
+    "longest"
+   ],
+   "mirror": "2003-gpt-6.1-terra-vs-inkling-2-small"
   },
   {
    "id": "2003-gpt-6.1-terra-vs-inkling-2-small",
@@ -434,7 +527,11 @@
    "actions": 107,
    "model_decisions": 59,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 6,
+   "margin": 42,
+   "tags": [],
+   "mirror": "2003-inkling-2-small-vs-gpt-6.1-terra"
   },
   {
    "id": "2004-inkling-2-small-vs-gpt-6.1-terra",
@@ -451,7 +548,11 @@
    "actions": 93,
    "model_decisions": 61,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 4,
+   "margin": 19,
+   "tags": [],
+   "mirror": "2004-gpt-6.1-terra-vs-inkling-2-small"
   },
   {
    "id": "2004-gpt-6.1-terra-vs-inkling-2-small",
@@ -468,7 +569,11 @@
    "actions": 115,
    "model_decisions": 75,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 5,
+   "margin": 12,
+   "tags": [],
+   "mirror": "2004-inkling-2-small-vs-gpt-6.1-terra"
   },
   {
    "id": "2000-inkling-2-small-vs-minimax-m3.1-flash",
@@ -485,7 +590,11 @@
    "actions": 99,
    "model_decisions": 59,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 5,
+   "margin": 20,
+   "tags": [],
+   "mirror": "2000-minimax-m3.1-flash-vs-inkling-2-small"
   },
   {
    "id": "2000-minimax-m3.1-flash-vs-inkling-2-small",
@@ -502,7 +611,14 @@
    "actions": 47,
    "model_decisions": 39,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 2,
+   "margin": 38,
+   "tags": [
+    "ordago",
+    "blowout"
+   ],
+   "mirror": "2000-inkling-2-small-vs-minimax-m3.1-flash"
   },
   {
    "id": "2001-inkling-2-small-vs-minimax-m3.1-flash",
@@ -519,7 +635,11 @@
    "actions": 84,
    "model_decisions": 44,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 5,
+   "margin": 64,
+   "tags": [],
+   "mirror": "2001-minimax-m3.1-flash-vs-inkling-2-small"
   },
   {
    "id": "2001-minimax-m3.1-flash-vs-inkling-2-small",
@@ -536,7 +656,14 @@
    "actions": 24,
    "model_decisions": 16,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 1,
+   "margin": 39,
+   "tags": [
+    "ordago",
+    "blowout"
+   ],
+   "mirror": "2001-inkling-2-small-vs-minimax-m3.1-flash"
   },
   {
    "id": "2002-inkling-2-small-vs-minimax-m3.1-flash",
@@ -553,7 +680,13 @@
    "actions": 78,
    "model_decisions": 54,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 3,
+   "margin": 28,
+   "tags": [
+    "upset"
+   ],
+   "mirror": "2002-minimax-m3.1-flash-vs-inkling-2-small"
   },
   {
    "id": "2002-minimax-m3.1-flash-vs-inkling-2-small",
@@ -570,7 +703,14 @@
    "actions": 51,
    "model_decisions": 27,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 3,
+   "margin": 33,
+   "tags": [
+    "ordago",
+    "blowout"
+   ],
+   "mirror": "2002-inkling-2-small-vs-minimax-m3.1-flash"
   },
   {
    "id": "2003-inkling-2-small-vs-minimax-m3.1-flash",
@@ -587,7 +727,13 @@
    "actions": 80,
    "model_decisions": 40,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 5,
+   "margin": 31,
+   "tags": [
+    "upset"
+   ],
+   "mirror": "2003-minimax-m3.1-flash-vs-inkling-2-small"
   },
   {
    "id": "2003-minimax-m3.1-flash-vs-inkling-2-small",
@@ -604,7 +750,11 @@
    "actions": 110,
    "model_decisions": 70,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 5,
+   "margin": 21,
+   "tags": [],
+   "mirror": "2003-inkling-2-small-vs-minimax-m3.1-flash"
   },
   {
    "id": "2004-inkling-2-small-vs-minimax-m3.1-flash",
@@ -621,7 +771,11 @@
    "actions": 108,
    "model_decisions": 68,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 5,
+   "margin": 12,
+   "tags": [],
+   "mirror": "2004-minimax-m3.1-flash-vs-inkling-2-small"
   },
   {
    "id": "2004-minimax-m3.1-flash-vs-inkling-2-small",
@@ -638,7 +792,14 @@
    "actions": 119,
    "model_decisions": 71,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 6,
+   "margin": 4,
+   "tags": [
+    "close",
+    "upset"
+   ],
+   "mirror": "2004-inkling-2-small-vs-minimax-m3.1-flash"
   },
   {
    "id": "2000-minimax-m3.1-flash-vs-gpt-6.1-terra",
@@ -655,7 +816,13 @@
    "actions": 61,
    "model_decisions": 37,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 4,
+   "margin": 21,
+   "tags": [
+    "ordago"
+   ],
+   "mirror": "2000-gpt-6.1-terra-vs-minimax-m3.1-flash"
   },
   {
    "id": "2000-gpt-6.1-terra-vs-minimax-m3.1-flash",
@@ -672,7 +839,14 @@
    "actions": 40,
    "model_decisions": 24,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 3,
+   "margin": 35,
+   "tags": [
+    "ordago",
+    "blowout"
+   ],
+   "mirror": "2000-minimax-m3.1-flash-vs-gpt-6.1-terra"
   },
   {
    "id": "2001-minimax-m3.1-flash-vs-gpt-6.1-terra",
@@ -689,7 +863,13 @@
    "actions": 97,
    "model_decisions": 65,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 4,
+   "margin": 32,
+   "tags": [
+    "upset"
+   ],
+   "mirror": "2001-gpt-6.1-terra-vs-minimax-m3.1-flash"
   },
   {
    "id": "2001-gpt-6.1-terra-vs-minimax-m3.1-flash",
@@ -706,7 +886,13 @@
    "actions": 77,
    "model_decisions": 53,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 4,
+   "margin": 20,
+   "tags": [
+    "ordago"
+   ],
+   "mirror": "2001-minimax-m3.1-flash-vs-gpt-6.1-terra"
   },
   {
    "id": "2002-minimax-m3.1-flash-vs-gpt-6.1-terra",
@@ -723,7 +909,14 @@
    "actions": 54,
    "model_decisions": 34,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 3,
+   "margin": 4,
+   "tags": [
+    "close",
+    "ordago"
+   ],
+   "mirror": "2002-gpt-6.1-terra-vs-minimax-m3.1-flash"
   },
   {
    "id": "2002-gpt-6.1-terra-vs-minimax-m3.1-flash",
@@ -740,7 +933,13 @@
    "actions": 94,
    "model_decisions": 62,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 4,
+   "margin": 12,
+   "tags": [
+    "ordago"
+   ],
+   "mirror": "2002-minimax-m3.1-flash-vs-gpt-6.1-terra"
   },
   {
    "id": "2003-minimax-m3.1-flash-vs-gpt-6.1-terra",
@@ -757,7 +956,11 @@
    "actions": 84,
    "model_decisions": 60,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 3,
+   "margin": 34,
+   "tags": [],
+   "mirror": "2003-gpt-6.1-terra-vs-minimax-m3.1-flash"
   },
   {
    "id": "2003-gpt-6.1-terra-vs-minimax-m3.1-flash",
@@ -774,7 +977,13 @@
    "actions": 97,
    "model_decisions": 57,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 5,
+   "margin": 30,
+   "tags": [
+    "upset"
+   ],
+   "mirror": "2003-minimax-m3.1-flash-vs-gpt-6.1-terra"
   },
   {
    "id": "2004-minimax-m3.1-flash-vs-gpt-6.1-terra",
@@ -791,7 +1000,11 @@
    "actions": 66,
    "model_decisions": 42,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 3,
+   "margin": 33,
+   "tags": [],
+   "mirror": "2004-gpt-6.1-terra-vs-minimax-m3.1-flash"
   },
   {
    "id": "2004-gpt-6.1-terra-vs-minimax-m3.1-flash",
@@ -808,7 +1021,47 @@
    "actions": 88,
    "model_decisions": 56,
    "result": "natural",
-   "failure_kind": null
+   "failure_kind": null,
+   "hand_count": 4,
+   "margin": 9,
+   "tags": [],
+   "mirror": "2004-minimax-m3.1-flash-vs-gpt-6.1-terra"
   }
- ]
+ ],
+ "tag_rules": {
+  "close": "Natural finish with a final margin of at most a tenth of the target (4 points at 40).",
+  "ordago": "Natural finish whose deciding points came from a called \u00f3rdago.",
+  "upset": "Natural finish where the winner's rank range lies entirely below the loser's (e.g. rank 3 beats rank 1\u20132).",
+  "blowout": "Natural finish where the loser ended with at most a quarter of the target (10 points at 40).",
+  "longest": "Most actions of any scored game in the track; ties share the tag."
+ },
+ "highlights": [
+  {
+   "tag": "close",
+   "game": "2002-gpt-6.1-terra-vs-inkling-2-small"
+  },
+  {
+   "tag": "ordago",
+   "game": "2002-minimax-m3.1-flash-vs-gpt-6.1-terra"
+  },
+  {
+   "tag": "upset",
+   "game": "2001-minimax-m3.1-flash-vs-gpt-6.1-terra"
+  },
+  {
+   "tag": "blowout",
+   "game": "2000-inkling-2-small-vs-gpt-6.1-terra"
+  },
+  {
+   "tag": "longest",
+   "game": "2003-inkling-2-small-vs-gpt-6.1-terra"
+  }
+ ],
+ "aa_index": {
+  "source": "Artificial Analysis Intelligence Index",
+  "index_version": "v5.0.2",
+  "retrieved_on": "2026-12-13",
+  "snapshot_sha256": "93b95a2455b48de1bef9406c733aa271642e0fc79407318cf368cfdb1f6abbd8",
+  "note": "Descriptive context from a frozen snapshot at each model's default reasoning effort; never part of the Mus score or ranks."
+ }
 }

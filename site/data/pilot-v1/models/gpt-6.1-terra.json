@@ -1,0 +1,223 @@
+{
+ "schema": "llmoose.public-model",
+ "version": 2,
+ "name": "gpt-6.1-terra",
+ "model": "openai/gpt-6.1-terra",
+ "provider": "openai",
+ "status": "ranked",
+ "rank": [
+  1,
+  2
+ ],
+ "score": 0.75,
+ "score_95ci": [
+  0.55,
+  0.95
+ ],
+ "natural_win_rate": 0.75,
+ "wins": 15,
+ "losses": 5,
+ "cost_usd": 2.4648,
+ "cost_per_game_usd": 0.1232,
+ "invalid_outputs": 0,
+ "forfeit_rate": 0.0,
+ "aa_index": {
+  "value": 38,
+  "effort": "medium",
+  "headline": 51,
+  "headline_effort": "max",
+  "flags": [
+   "reasoning setting changed since the snapshot; effort may not match"
+  ]
+ },
+ "games": 20,
+ "forfeits_lost": 0,
+ "latency": {
+  "decisions": 582,
+  "p50": 3.79,
+  "p90": 8.55
+ },
+ "opponents": [
+  {
+   "opponent": "inkling-2-small",
+   "wins": 7,
+   "losses": 3,
+   "games": 10,
+   "win_rate": 0.7,
+   "win_rate_95ci": [
+    0.5,
+    0.9
+   ],
+   "mean_stone_margin": 8.9
+  },
+  {
+   "opponent": "minimax-m3.1-flash",
+   "wins": 8,
+   "losses": 2,
+   "games": 10,
+   "win_rate": 0.8,
+   "win_rate_95ci": [
+    0.6,
+    1.0
+   ],
+   "mean_stone_margin": 10.6
+  }
+ ],
+ "scoring": {
+  "grande": {
+   "won": 118,
+   "conceded": 97
+  },
+  "chica": {
+   "won": 215,
+   "conceded": 83
+  },
+  "pares": {
+   "won": 207,
+   "conceded": 188
+  },
+  "juego": {
+   "won": 194,
+   "conceded": 132
+  },
+  "punto": {
+   "won": 9,
+   "conceded": 48
+  }
+ },
+ "playbook": {
+  "decisions": 582,
+  "forced": 334,
+  "counts": {
+   "mus": 87,
+   "no_mus": 47,
+   "discard": 44,
+   "pass": 121,
+   "bet": 80,
+   "call": 77,
+   "fold": 87,
+   "raise": 29,
+   "ordago": 10,
+   "declare_pares": 0,
+   "declare_no_pares": 0,
+   "declare_juego": 0,
+   "declare_no_juego": 0
+  },
+  "mus_rate": 0.6493,
+  "betting_decisions": 404
+ },
+ "bet_sizes": {
+  "n": 80,
+  "median": 5.0,
+  "mean": 6.54,
+  "counts": {
+   "2": 10,
+   "3": 3,
+   "4": 26,
+   "5": 8,
+   "6": 13,
+   "8": 7,
+   "9": 1,
+   "10": 3,
+   "13": 1,
+   "15": 1,
+   "16": 2,
+   "20": 1,
+   "22": 1,
+   "24": 1,
+   "25": 1,
+   "26": 1
+  }
+ },
+ "raise_sizes": {
+  "n": 29,
+  "median": 8,
+  "mean": 11.52,
+  "counts": {
+   "4": 4,
+   "6": 6,
+   "7": 1,
+   "8": 6,
+   "10": 3,
+   "12": 3,
+   "14": 1,
+   "16": 1,
+   "19": 1,
+   "32": 1,
+   "40": 2
+  }
+ },
+ "highlights": {
+  "comeback": {
+   "game": "2000-minimax-m3.1-flash-vs-gpt-6.1-terra",
+   "opponent": "minimax-m3.1-flash",
+   "seed": 2000,
+   "hand": 4,
+   "frame": 58,
+   "scores": [
+    10,
+    18
+   ],
+   "final": [
+    40,
+    19
+   ],
+   "deficit": 8
+  },
+  "worst_loss": {
+   "game": "2003-gpt-6.1-terra-vs-inkling-2-small",
+   "opponent": "inkling-2-small",
+   "seed": 2003,
+   "hand": 6,
+   "frame": 92,
+   "scores": [
+    14,
+    34
+   ],
+   "final": [
+    17,
+    59
+   ],
+   "margin": 42,
+   "conceded": 25
+  },
+  "best_hand": {
+   "game": "2000-inkling-2-small-vs-gpt-6.1-terra",
+   "opponent": "inkling-2-small",
+   "seed": 2000,
+   "hand": 1,
+   "frame": 0,
+   "scores": [
+    0,
+    0
+   ],
+   "final": [
+    40,
+    0
+   ],
+   "points": 40
+  }
+ },
+ "game_ids": [
+  "2000-gpt-6.1-terra-vs-inkling-2-small",
+  "2000-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2000-inkling-2-small-vs-gpt-6.1-terra",
+  "2000-minimax-m3.1-flash-vs-gpt-6.1-terra",
+  "2001-gpt-6.1-terra-vs-inkling-2-small",
+  "2001-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2001-inkling-2-small-vs-gpt-6.1-terra",
+  "2001-minimax-m3.1-flash-vs-gpt-6.1-terra",
+  "2002-gpt-6.1-terra-vs-inkling-2-small",
+  "2002-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2002-inkling-2-small-vs-gpt-6.1-terra",
+  "2002-minimax-m3.1-flash-vs-gpt-6.1-terra",
+  "2003-gpt-6.1-terra-vs-inkling-2-small",
+  "2003-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2003-inkling-2-small-vs-gpt-6.1-terra",
+  "2003-minimax-m3.1-flash-vs-gpt-6.1-terra",
+  "2004-gpt-6.1-terra-vs-inkling-2-small",
+  "2004-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2004-inkling-2-small-vs-gpt-6.1-terra",
+  "2004-minimax-m3.1-flash-vs-gpt-6.1-terra"
+ ]
+}

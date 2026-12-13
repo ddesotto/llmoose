@@ -1,0 +1,217 @@
+{
+ "schema": "llmoose.public-model",
+ "version": 2,
+ "name": "minimax-m3.1-flash",
+ "model": "minimax/minimax-m3.1-flash",
+ "provider": "together",
+ "status": "ranked",
+ "rank": [
+  3,
+  3
+ ],
+ "score": 0.25,
+ "score_95ci": [
+  0.09999999999999999,
+  0.4
+ ],
+ "natural_win_rate": 0.25,
+ "wins": 5,
+ "losses": 15,
+ "cost_usd": 0.2378,
+ "cost_per_game_usd": 0.0119,
+ "invalid_outputs": 0,
+ "forfeit_rate": 0.0,
+ "aa_index": {
+  "value": 29,
+  "effort": "default (max)",
+  "headline": 29,
+  "headline_effort": "default (max)",
+  "flags": [
+   "reasoning setting changed since the snapshot; effort may not match"
+  ]
+ },
+ "games": 20,
+ "forfeits_lost": 0,
+ "latency": {
+  "decisions": 457,
+  "p50": 1.4,
+  "p90": 3.75
+ },
+ "opponents": [
+  {
+   "opponent": "gpt-6.1-terra",
+   "wins": 2,
+   "losses": 8,
+   "games": 10,
+   "win_rate": 0.2,
+   "win_rate_95ci": [
+    0.0,
+    0.4
+   ],
+   "mean_stone_margin": -10.6
+  },
+  {
+   "opponent": "inkling-2-small",
+   "wins": 3,
+   "losses": 7,
+   "games": 10,
+   "win_rate": 0.30000000000000004,
+   "win_rate_95ci": [
+    0.09999999999999998,
+    0.5
+   ],
+   "mean_stone_margin": -16.4
+  }
+ ],
+ "scoring": {
+  "grande": {
+   "won": 87,
+   "conceded": 154
+  },
+  "chica": {
+   "won": 98,
+   "conceded": 194
+  },
+  "pares": {
+   "won": 146,
+   "conceded": 229
+  },
+  "juego": {
+   "won": 121,
+   "conceded": 191
+  },
+  "punto": {
+   "won": 52,
+   "conceded": 6
+  }
+ },
+ "playbook": {
+  "decisions": 457,
+  "forced": 290,
+  "counts": {
+   "mus": 99,
+   "no_mus": 24,
+   "discard": 52,
+   "pass": 13,
+   "bet": 177,
+   "call": 64,
+   "fold": 1,
+   "raise": 25,
+   "ordago": 2,
+   "declare_pares": 0,
+   "declare_no_pares": 0,
+   "declare_juego": 0,
+   "declare_no_juego": 0
+  },
+  "mus_rate": 0.8049,
+  "betting_decisions": 282
+ },
+ "bet_sizes": {
+  "n": 177,
+  "median": 2,
+  "mean": 5.71,
+  "counts": {
+   "2": 110,
+   "3": 2,
+   "4": 19,
+   "5": 2,
+   "6": 10,
+   "8": 7,
+   "10": 14,
+   "12": 1,
+   "19": 1,
+   "22": 1,
+   "30": 1,
+   "40": 9
+  }
+ },
+ "raise_sizes": {
+  "n": 25,
+  "median": 7,
+  "mean": 9.96,
+  "counts": {
+   "4": 6,
+   "6": 6,
+   "7": 2,
+   "8": 4,
+   "10": 1,
+   "12": 2,
+   "16": 2,
+   "37": 1,
+   "40": 1
+  }
+ },
+ "highlights": {
+  "comeback": {
+   "game": "2004-minimax-m3.1-flash-vs-inkling-2-small",
+   "opponent": "inkling-2-small",
+   "seed": 2004,
+   "hand": 5,
+   "frame": 87,
+   "scores": [
+    22,
+    36
+   ],
+   "final": [
+    40,
+    36
+   ],
+   "deficit": 14
+  },
+  "worst_loss": {
+   "game": "2001-inkling-2-small-vs-minimax-m3.1-flash",
+   "opponent": "inkling-2-small",
+   "seed": 2001,
+   "hand": 5,
+   "frame": 68,
+   "scores": [
+    12,
+    33
+   ],
+   "final": [
+    13,
+    77
+   ],
+   "margin": 64,
+   "conceded": 44
+  },
+  "best_hand": {
+   "game": "2001-minimax-m3.1-flash-vs-gpt-6.1-terra",
+   "opponent": "gpt-6.1-terra",
+   "seed": 2001,
+   "hand": 4,
+   "frame": 57,
+   "scores": [
+    17,
+    22
+   ],
+   "final": [
+    62,
+    30
+   ],
+   "points": 45
+  }
+ },
+ "game_ids": [
+  "2000-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2000-inkling-2-small-vs-minimax-m3.1-flash",
+  "2000-minimax-m3.1-flash-vs-gpt-6.1-terra",
+  "2000-minimax-m3.1-flash-vs-inkling-2-small",
+  "2001-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2001-inkling-2-small-vs-minimax-m3.1-flash",
+  "2001-minimax-m3.1-flash-vs-gpt-6.1-terra",
+  "2001-minimax-m3.1-flash-vs-inkling-2-small",
+  "2002-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2002-inkling-2-small-vs-minimax-m3.1-flash",
+  "2002-minimax-m3.1-flash-vs-gpt-6.1-terra",
+  "2002-minimax-m3.1-flash-vs-inkling-2-small",
+  "2003-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2003-inkling-2-small-vs-minimax-m3.1-flash",
+  "2003-minimax-m3.1-flash-vs-gpt-6.1-terra",
+  "2003-minimax-m3.1-flash-vs-inkling-2-small",
+  "2004-gpt-6.1-terra-vs-minimax-m3.1-flash",
+  "2004-inkling-2-small-vs-minimax-m3.1-flash",
+  "2004-minimax-m3.1-flash-vs-gpt-6.1-terra",
+  "2004-minimax-m3.1-flash-vs-inkling-2-small"
+ ]
+}
