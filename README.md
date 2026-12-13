@@ -497,6 +497,23 @@ provides 46 rules-assisted diagnostic questions, offline checks, non-LLM predict
 grading, and disjoint training/development/test deal allocations. Start with
 `uv run --frozen llmoose-diagnose --check`.
 
+## Public replay site
+
+`site/` holds a static replay viewer and results page. The build plays the replay
+games with the engine and writes `dist/`; Cloudflare Workers serves it as static
+assets (`wrangler.jsonc`). No server code runs and no model is called.
+
+```bash
+uv run --frozen python scripts/build_site.py
+npx wrangler@4 dev       # http://127.0.0.1:8787/game/
+npx wrangler@4 deploy
+```
+
+Cloudflare Workers Builds deploys `main` and gives pull requests a preview URL.
+Its build command needs no packages: `PYTHONPATH=src python3 scripts/build_site.py`.
+Everything in `dist/` is public. The build copies only the page shell, its assets,
+and `replays.json`; keep private runs out of `scripts/build_replays.py`.
+
 # References
 - [RLCard](https://github.com/datamllab/rlcard),
 - [DeepStack](https://pubmed.ncbi.nlm.nih.gov/28254783/)
