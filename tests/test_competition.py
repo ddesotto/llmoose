@@ -68,7 +68,7 @@ def test_manifest_drift_is_refused(monkeypatch, manifest):
 
 def _catalog(manifest, **overrides):
     models = {m["model"]: {
-        "id": m["model"], "canonical_slug": m["accepted_response_models"][0],
+        "id": m["model"], "canonical_slug": m["accepted_response_models"][-1],
         "supported_parameters": ["temperature"] if m["temperature"] is not None else [],
     } for m in manifest["models"]}
     tags = {m["model"]: [m["provider"]] for m in manifest["models"]}
@@ -108,8 +108,8 @@ def _fake_openrouter(manifest, requests, *, wrong_provider=False):
                                for k, v in menu.items() if v.split(" — ")[0] == kind), next(iter(menu))))
             pinned = by_model[payload["model"]]
             return BytesIO(json.dumps({
-                "model": pinned["accepted_response_models"][0],
-                "provider": "Elsewhere" if wrong_provider else pinned["provider"].title(),
+                "model": pinned["model"],
+                **({"provider": "Elsewhere"} if wrong_provider else {}),
                 "choices": [{"message": {"content": json.dumps({"action_id": chosen})},
                              "finish_reason": "stop"}],
             }).encode())

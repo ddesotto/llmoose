@@ -15,7 +15,7 @@ from llmoose.benchmark.contract import development_manifest, fingerprint, load_d
 from llmoose.rules.ruleset import RULESET_IDS
 
 MANIFEST_FILE = "competition_v1.json"
-FROZEN_SHA256 = "1a7a262507d7030b64a399d88b4e33125f8310c1d9a2e09ae48d8bfd4e0fea68"
+FROZEN_SHA256 = "17e7c0ce23d926423c010cd520be3fcc5c4f4395c7d435e152707a079357f701"
 TRACKS = ("smoke", "publication")
 FAILURE_POLICY = {
     "invalid_output": "forfeit", "truncated": "forfeit",

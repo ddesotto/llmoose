@@ -37,8 +37,10 @@ without publishing a new version is refused.
 
 - **Models (OpenRouter):** `thinkingmachines/inkling-2-small` (provider together),
   `deepseek/deepseek-v4.1-flash-1017` (deepseek), `openai/gpt-6.1-terra` (openai).
-  Each request pins one provider with fallbacks off; a response from any other
-  dated snapshot or provider stops the game as a provider error.
+  Each request pins one provider with fallbacks off, and a free catalog preflight
+  runs before each run. Responses may name the requested alias or its dated slug;
+  a missing provider field is recorded as unobserved. A different named model or
+  provider stops the game as a model mismatch.
 - **Settings:** federation ruleset, prompt v5, compatible parsing, unassisted,
   4096 output tokens, 120 s timeout, 1000 steps, dealer NORTH (not rotated).
   Temperature 0, except GPT-6.1 Terra, which rejects the parameter and runs at its
