@@ -9,6 +9,10 @@ export const modelHref = m => `/models/${encodeURIComponent(modelSlug(m))}/`;
 
 export const competitionHref = comp => `/c/${encodeURIComponent(comp)}/`;
 export const gamesHref = comp => `/c/${encodeURIComponent(comp)}/games/`;
+export const labHref = '/lab/';
+export const labGameHref = (id, step) => `/lab/games/${encodeURIComponent(id)}/${step ? `?step=${step}` : ''}`;
+// Training-lab players are not roster models.
+export const labName = name => name === 'rules-bot' ? 'Rules bot' : name;
 export const gameHref = (comp, id, step) => `/c/${encodeURIComponent(comp)}/games/${encodeURIComponent(id)}/${step ? `?step=${step}` : ''}`;
 
 const missing = x => x === null || x === undefined || Number.isNaN(x);

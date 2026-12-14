@@ -1,5 +1,5 @@
 // Match: the replay of one game. Table, transport and box score in the centre; hands on the left; the decision and play-by-play on the right.
-import { esc, gameHref, gamesHref, modelHref, SEATS, teamTag, teamClass } from '../lib/format.js';
+import { esc, gameHref, gamesHref, labGameHref, labHref, labName, modelHref, SEATS, teamTag, teamClass } from '../lib/format.js';
 import { errorPanel, pageHead } from '../lib/ui.js';
 import { ICONS, icon, iconSVG, iconTip } from '../lib/icons.js';
 import { tagChip } from '../lib/chips.js';
@@ -152,6 +152,7 @@ function centreHTML(f, hand) {
 // --- decision -------------------------------------------------------------
 function reasoningHTML(f) {
   const n = f.note;
+  if (!n && ctx.lab && f.actor !== null && game.names[f.actor % 2] === 'rules-bot') return '<p class="reason-empty">Rules bot: no model call</p>';
   if (n && n.text) return `<p class="reason-text" tabindex="0">${esc(n.text)}</p>`;
   const quiet = !n ? 'No decision' : n.status === 'forced' ? 'Forced: one legal move' : n.status === 'chosen' ? 'No reasoning returned' : String(n.status).replaceAll('_', ' ');
   return `<p class="reason-empty">${esc(quiet)}</p>`;
@@ -192,7 +193,8 @@ function decisionHTML(i) {
 }
 
 // --- play-by-play, hands, box score ---------------------------------------
-const stepHref = i => gameHref(ctx.competition, game.id, i);
+const hrefOf = (id, i) => ctx.lab ? labGameHref(id, i) : gameHref(ctx.competition, id, i);
+const stepHref = i => hrefOf(game.id, i);
 function rowHTML(f, i) {
   if (f.actor === null) return `<li><a href="${stepHref(i)}" data-step="${i}" class="deal"><span class="n">${pad(i)}</span><span class="who">Deal</span><span class="mute">Hand ${handAt(i)?.hand ?? f.hand}</span><span></span></a></li>`;
   const head = f.action.split(' · ')[0], amount = (head.match(/\s(\d+)$/) || [])[1], key = ACTION_ICON[head.replace(/\s\d+$/, '')];
@@ -241,13 +243,14 @@ function transportHTML() {
 function headHTML() {
   const player = t => {
     const name = game.names[t], row = models[name] || name;
+    if (ctx.lab) return `<span class="player ${teamClass(t)}-text">${providerLogo(labName(name), { size: 36 })}<span>${esc(labName(name))}</span></span>`;
     return `<a class="player ${teamClass(t)}-text" href="${modelHref(row)}">${providerLogo(row, { size: 36 })}<span>${esc(name)}</span></a>`;
   };
   const tags = (game.tags || []).filter(t => TAG_ICON[t]).map(t => tagChip(TAG_ICON[t])).join('');
   const forfeit = game.result && game.result !== 'natural' ? `<span class="chip ew" title="${esc(String(game.failure_kind || game.result).replaceAll('_', ' '))}">Forfeit</span>` : '';
-  const mirror = game.mirror ? `<a class="mirror" href="${gameHref(ctx.competition, game.mirror)}" aria-label="Mirror game (seats swapped)" title="Mirror game (seats swapped)">${MIRROR}</a>` : '';
+  const mirror = game.mirror ? `<a class="mirror" href="${hrefOf(game.mirror)}" aria-label="Mirror game (seats swapped)" title="Mirror game (seats swapped)">${MIRROR}</a>` : '';
   return pageHead({
-    crumbs: [['Matches', gamesHref(ctx.competition)], [`seed ${game.seed}`]], size: 'm',
+    crumbs: ctx.lab ? [['Training lab', labHref], [`seed ${game.seed} · development deal`]] : [['Matches', gamesHref(ctx.competition)], [`seed ${game.seed}`]], size: 'm',
     title: `${player(0)} <span class="final">${game.scores[0]} : ${game.scores[1]}</span> ${player(1)}`,
     aside: `${forfeit}${tags}${mirror}`,
   });
@@ -347,17 +350,18 @@ function onKey(e) {
 
 export async function render(context) {
   ctx = context;
-  const id = ctx.params.game, results = await ctx.data.loadResults(ctx.competition);
+  const id = ctx.params.game, results = await (ctx.lab ? ctx.data.loadLab() : ctx.data.loadResults(ctx.competition));
   if (!ctx.data.findGame(results, id)) {
     ctx.setTitle('Match not found');
-    ctx.app.innerHTML = errorPanel('No such match.', `${id} is not in ${ctx.competition}.`);
+    ctx.app.innerHTML = errorPanel('No such match.', `${id} is not in ${ctx.lab ? 'the training lab' : ctx.competition}.`);
     return;
   }
-  game = await ctx.data.loadGame(ctx.competition, id);
+  game = await (ctx.lab ? ctx.data.loadLabGame(id) : ctx.data.loadGame(ctx.competition, id));
   game.hands = game.hands || [];
-  models = Object.fromEntries(results.models.map(m => [m.name, m]));
+  models = Object.fromEntries((results.models || []).map(m => [m.name, m]));
   index();
-  ctx.setTitle(`${game.names[0]} vs ${game.names[1]} · seed ${game.seed}`);
+  const shown = ctx.lab ? labName : n => n;
+  ctx.setTitle(`${shown(game.names[0])} vs ${shown(game.names[1])} · seed ${game.seed}`);
   installSprites();
   step = Math.max(0, Math.min(last(), Number(ctx.query.get('step')) || 0));
   ctx.app.innerHTML = shellHTML();

@@ -10,6 +10,7 @@ const ROUTES = [
   { page: 'standings', path: ['c', ':competition'], nav: 'standings' },
   { page: 'matches', path: ['c', ':competition', 'games'], nav: 'matches' },
   { page: 'match', path: ['c', ':competition', 'games', ':game'], nav: 'matches', keys: true },
+  { page: 'match', path: ['lab', 'games', ':game'], nav: 'lab', keys: true, lab: true },
   { page: 'roster', path: ['models'], nav: 'roster' },
   { page: 'model', path: ['models', ':model'], nav: 'roster' },
 ];
@@ -86,7 +87,7 @@ async function boot() {
   document.body.dataset.page = route.page;
   const [module] = await Promise.all([import(`./pages/${route.page}.js`), pageCSS(route.page)]);
   await module.render({
-    app, page: route.page, params, query: new URLSearchParams(location.search), path: location.pathname,
+    app, page: route.page, params, lab: !!route.lab, query: new URLSearchParams(location.search), path: location.pathname,
     competition, manifest, data, setTitle, setNav, setLegendKeys,
   });
 }

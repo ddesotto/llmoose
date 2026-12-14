@@ -21,6 +21,9 @@ export const resultsHref = comp => `${dataPath(comp)}/results.json`;
 // { latest, legacy_competition, competitions: [{slug, id, generated_at, games}], models: [{slug, name, model, provider, competitions}] }
 export const loadManifest = () => loadJSON('/assets/manifest.json');
 export const loadResults = comp => loadJSON(resultsHref(comp));
+// Training lab (/data/lab): student checkpoints on development deals, kept apart from competitions.
+export const loadLab = () => loadJSON('/data/lab/results.json');
+export const loadLabGame = id => loadJSON(`/data/lab/games/${encodeURIComponent(id)}.json`);
 export const loadGame = (comp, id) => loadJSON(`${dataPath(comp)}/games/${encodeURIComponent(id)}.json`);
 // Per-model export (/data/<comp>/models/<slug>.json); null when the competition has none.
 export const loadModelFile = (comp, slug) => loadOptional(`${dataPath(comp)}/models/${encodeURIComponent(slug)}.json`);
