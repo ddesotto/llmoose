@@ -3,6 +3,7 @@
 One competition model plays both partnerships under that competition's frozen
 settings. Games run one at a time and stop once the reported cost reaches the cap.
 Usage: python scripts/collect_teacher.py --model gpt-6.1-terra --seeds 0-9 --max-cost-usd 3
+(or --model anthropic/claude-opus-5.5, an OpenRouter ID pinned to --provider)
 """
 
 from __future__ import annotations
@@ -28,19 +29,30 @@ def _cost(run: Path) -> float:
     if not path.exists():
         return 0.0
     rows = (json.loads(line) for line in path.read_text().splitlines() if line.strip())
-    return sum((r.get("usage") or {}).get("cost") or 0.0 for r in rows)
+    return sum(_request_cost(r.get("usage") or {}) for r in rows)
+
+
+def _request_cost(usage: dict) -> float:
+    """Total spend, including what a bring-your-own key bills upstream (reported cost is then 0)."""
+    upstream = (usage.get("cost_details") or {}).get("upstream_inference_cost") or 0.0
+    return max(usage.get("cost") or 0.0, upstream if usage.get("is_byok") else 0.0)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--competition", choices=sorted(COMPETITIONS), default="v1")
-    parser.add_argument("--model", required=True, help="Competition model name, e.g. gpt-6.1-terra")
+    parser.add_argument("--model", required=True, help="Competition model name, or an OpenRouter model ID")
+    parser.add_argument("--provider", default="anthropic", help="OpenRouter provider slug for a model ID outside the competition")
     parser.add_argument("--seeds", required=True, help="Training seed range, e.g. 0-9")
     parser.add_argument("--max-cost-usd", type=float, required=True)
     parser.add_argument("--root", type=Path, default=Path("runs/teacher"))
     args = parser.parse_args()
     load_dotenv(Path.cwd() / ".env", override=False)
     manifest = load_competition(args.competition)
+    if args.model not in {m["name"] for m in manifest["models"]}:
+        manifest = {**manifest, "models": [*manifest["models"], {
+            "name": args.model, "model": args.model, "accepted_response_models": [args.model],
+            "provider": args.provider, "temperature": None}]}
     train = set(development_manifest()["deal_groups"]["train"])
     seeds = _seeds(args.seeds)
     if not set(seeds) <= train:
