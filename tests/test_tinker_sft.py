@@ -33,6 +33,12 @@ def test_labelled_answer_names_the_menu_entry_and_still_parses():
     assert grade(answer(r, labelled=True), r) == dict(parsed=True, legal=True, agrees=True, chosen=29)
 
 
+def test_rationale_comes_first_and_still_parses():
+    r = record(29) | {"rationale": "Hand: grande 12-12-7-4 (strong); now grande: strong"}
+    assert answer(r, labelled=True).startswith("Hand: grande 12-12-7-4")
+    assert grade(answer(r, labelled=True), r) == dict(parsed=True, legal=True, agrees=True, chosen=29)
+
+
 def test_unknown_action_is_rejected():
     with pytest.raises(ValueError):
         menu_label(record(2), 31)

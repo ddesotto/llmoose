@@ -64,7 +64,9 @@ def chosen_kind(record: dict, action_id: int | None) -> str:
 
 
 def answer(record: dict, labelled: bool) -> str:
-    return f"{menu_label(record, record['chosen_id'])}\n{record['target']}" if labelled else record["target"]
+    """The target text: an optional hand rating, the menu label, then the JSON."""
+    text = f"{menu_label(record, record['chosen_id'])}\n{record['target']}" if labelled else record["target"]
+    return f"{record['rationale']}\n{text}" if record.get("rationale") else text
 
 
 def conversation(record: dict, labelled: bool = True) -> list[dict[str, str]]:
