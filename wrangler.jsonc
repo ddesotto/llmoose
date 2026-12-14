@@ -2,7 +2,7 @@
 // Build first: uv run --frozen python scripts/build_site.py
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "llmoose-site",
+  "name": "llmoose",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
