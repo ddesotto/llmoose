@@ -93,7 +93,7 @@ def lab_games() -> list[str]:
 def routes(comps: list[dict]) -> list[str]:
     """Every directory that gets a copy of the page shell."""
     lab = lab_games()
-    paths = ["", "models", *LEGACY, *(f"{LAB}/games/{g}" for g in lab)]
+    paths = ["", "models", *LEGACY, *([LAB, *(f"{LAB}/games/{g}" for g in lab)] if lab else [])]
     for comp in comps:
         base = f"c/{comp['slug']}"
         paths += [base, f"{base}/games", *(f"{base}/games/{g}" for g in comp["games"])]

@@ -10,6 +10,7 @@ const ROUTES = [
   { page: 'standings', path: ['c', ':competition'], nav: 'standings' },
   { page: 'matches', path: ['c', ':competition', 'games'], nav: 'matches' },
   { page: 'match', path: ['c', ':competition', 'games', ':game'], nav: 'matches', keys: true },
+  { page: 'lab', path: ['lab'], nav: 'lab' },
   { page: 'match', path: ['lab', 'games', ':game'], nav: 'lab', keys: true, lab: true },
   { page: 'roster', path: ['models'], nav: 'roster' },
   { page: 'model', path: ['models', ':model'], nav: 'roster' },
