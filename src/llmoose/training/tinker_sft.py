@@ -192,6 +192,7 @@ def sft_command(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--rank", type=int, default=32)
     parser.add_argument("--eval-examples", type=int, default=32)
     parser.add_argument("--eval-max-tokens", type=int, default=4096)
+    parser.add_argument("--eval-every", type=int, default=0, help="Also evaluate every N steps (0: off)")
     parser.add_argument("--bare-target", action="store_true",
                         help='Train on {"action_id": N} alone, without the menu label first')
     parser.add_argument("--balance", type=float, default=0.0, metavar="CAP",
@@ -225,21 +226,22 @@ def sft_command(argv: Sequence[str] | None = None) -> int:
     record(event="start", base_model=args.base_model, train=len(train), held=len(held),
            holdout_seeds=sorted(holdout), **{k: getattr(args, k) for k in
                                              ("steps", "batch_size", "learning_rate", "rank", "bare_target", "balance")})
-    for name, rows in (("train", train_eval), ("held", held_eval)):
-        if rows:
-            metrics, samples = sft.evaluate(rows, args.eval_max_tokens)
-            record(event="eval", when="before", split=name, **metrics)
-            (args.out / f"samples-before-{name}.json").write_text(json.dumps(samples, indent=1))
+    def evaluate(when: str) -> None:
+        for name, rows in (("train", train_eval), ("held", held_eval)):
+            if rows:
+                metrics, samples = sft.evaluate(rows, args.eval_max_tokens)
+                record(event="eval", when=when, split=name, **metrics)
+                (args.out / f"samples-{when}-{name}.json").write_text(json.dumps(samples, indent=1))
+
+    evaluate("before")
     for step in range(args.steps):
         start = (step * args.batch_size) % len(train)
         batch = (train + train)[start : start + min(args.batch_size, len(train))]
         lr = args.learning_rate * (1 - step / args.steps)
         record(event="step", step=step, nll=sft.step(batch, lr), lr=lr, examples=len(batch))
-    for name, rows in (("train", train_eval), ("held", held_eval)):
-        if rows:
-            metrics, samples = sft.evaluate(rows, args.eval_max_tokens)
-            record(event="eval", when="after", split=name, **metrics)
-            (args.out / f"samples-after-{name}.json").write_text(json.dumps(samples, indent=1))
+        if args.eval_every and (step + 1) % args.eval_every == 0 and step + 1 < args.steps:
+            evaluate(f"step-{step + 1}")
+    evaluate("after")
     state, sampler = sft.save("final")
     record(event="saved", state_path=state, sampler_path=sampler)
     return 0
