@@ -18,6 +18,7 @@ DIST = ROOT / "dist"
 SHELL = "index.html"
 LEGACY = ("benchmark", "game")  # old URLs; the router forwards them
 LEGACY_COMPETITION = "pilot-v1"  # /game/?id=… links predate competition routes
+LAB = "lab"  # site/data/lab: training-lab games, not a competition
 SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 # Cloudflare reads these from the asset directory.
@@ -44,6 +45,8 @@ def competitions() -> list[dict]:
     """Every exported competition in site/data, newest first."""
     found = []
     for results_path in sorted((SITE / "data").glob("*/results.json")):
+        if results_path.parent.name == LAB:
+            continue
         results = json.loads(results_path.read_text(encoding="utf-8"))
         comp = _segment(results_path.parent.name, "competition")
         games = [g["id"] for g in results.get("games", [])]
@@ -78,9 +81,19 @@ def manifest(comps: list[dict]) -> dict:
     }
 
 
+def lab_games() -> list[str]:
+    """Game IDs of the training-lab export, if there is one."""
+    path = SITE / "data" / LAB / "results.json"
+    if not path.exists():
+        return []
+    results = json.loads(path.read_text(encoding="utf-8"))
+    return [_segment(g["id"], "game id") for g in results["games"]]
+
+
 def routes(comps: list[dict]) -> list[str]:
     """Every directory that gets a copy of the page shell."""
-    paths = ["", "models", *LEGACY]
+    lab = lab_games()
+    paths = ["", "models", *LEGACY, *([LAB, *(f"{LAB}/games/{g}" for g in lab)] if lab else [])]
     for comp in comps:
         base = f"c/{comp['slug']}"
         paths += [base, f"{base}/games", *(f"{base}/games/{g}" for g in comp["games"])]

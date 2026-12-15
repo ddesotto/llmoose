@@ -1,0 +1,26 @@
+/* Training lab page. */
+.lab { --page-gap: var(--s-5); }
+.lab .intro { max-width: 60ch; margin-top: calc(-1 * var(--s-3)); }
+.lab .intro a { text-decoration: underline; text-underline-offset: 3px; }
+
+.students td, .students tbody th { white-space: nowrap; }
+.students .method { white-space: normal; min-width: 28ch; color: var(--text-dim); font-size: var(--t-m); }
+.students tr.best > * { background: color-mix(in srgb, var(--gold) 9%, transparent); }
+.students tr.best > th { box-shadow: inset 4px 0 0 var(--gold); }
+.students .best-chip { font-size: var(--t-s); padding: 0 6px; vertical-align: middle; }
+.students .stage { display: inline-block; padding: 0 6px; font-size: var(--t-s); color: var(--text-dim); border: 2px solid var(--surface-edge); border-radius: var(--r-xs); }
+.students .wins, .students .ordagos { min-width: 120px; }
+.students .wins > span:first-child, .students .ordagos > span:first-child { display: block; }
+.students .meter { display: flex; gap: 1px; margin-top: 4px; }
+.students .meter i { width: 4px; height: 8px; background: var(--surface-edge); }
+.students .meter i.on { background: var(--gold); }
+.students .bar { display: block; height: 4px; margin-top: 6px; max-width: 96px; background: var(--surface-deep); }
+.students .bar i { display: block; height: 100%; background: var(--act); }
+.students .go, .lab-games .go { text-align: right; }
+
+.lab-picks { display: flex; flex-wrap: wrap; gap: 10px; }
+.lab-summary { min-height: 1.25em; }
+.lab-games td { padding-top: 10px; padding-bottom: 10px; white-space: nowrap; }
+.lab-games tr.band > td { background: color-mix(in srgb, var(--surface-deep) 45%, transparent); }
+.lab-games .score .won { text-shadow: 2px 2px 0 #000; }
+.lab-games .won-text { color: var(--win); }
